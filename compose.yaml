@@ -1,0 +1,87 @@
+services:
+  db:
+    image: postgres:17
+    ports:
+      # На ноутбуке PostgreSQL остаётся доступен на 5420.
+      - "127.0.0.1:5420:5432"
+    environment:
+      POSTGRES_DB: litecode
+      POSTGRES_USER: litecode
+      POSTGRES_PASSWORD: litecode_dev
+    volumes:
+      # То же имя тома, что в исходном compose.yaml.
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "litecode", "-d", "litecode"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    # Готовый образ с Maven и Java 21. Команда собирает и запускает Spring.
+    image: maven:3.9-eclipse-temurin-21
+    working_dir: /app
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    command: ["mvn", "-B", "spring-boot:run"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Внутри Docker имя db ведёт к PostgreSQL на его порту 5432.
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/litecode
+      SPRING_DATASOURCE_USERNAME: litecode
+      SPRING_DATASOURCE_PASSWORD: litecode_dev
+      SPRING_CONFIG_IMPORT: file:/app/.litecode-local.properties
+      SERVER_PORT: "1111"
+      # Runner работает на хосте, а не в контейнере с Docker-сокетом.
+      LITECODE_RUNNER_URL: "http://host.docker.internal:${LITECODE_RUNNER_PORT:-8081}"
+    volumes:
+      - ./pom.xml:/app/pom.xml:ro
+      - ./src:/app/src:ro
+      - maven-cache:/root/.m2
+      # Подключаем существующий файл с JWT-ключом только для чтения.
+      - type: bind
+        source: ./.litecode-local.properties
+        target: /app/.litecode-local.properties
+        read_only: true
+        bind:
+          create_host_path: false
+    ports:
+      - "127.0.0.1:1111:1111"
+    healthcheck:
+      # Без токена защищённый маршрут возвращает 401, когда Spring уже готов.
+      test:
+        - CMD
+        - bash
+        - -ec
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/1111;
+          printf 'GET /api/users/me HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3;
+          read -r protocol status rest <&3;
+          test "$$status" = 401
+      interval: 5s
+      timeout: 3s
+      start_period: 1m
+      retries: 36
+
+  frontend:
+    # Compose собирает этот образ по уже существующему frontend/Dockerfile.
+    build: ./frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      # Vite отправляет запросы /api в Spring внутри сети Compose.
+      LITECODE_API_TARGET: http://backend:1111
+    ports:
+      - "127.0.0.1:5174:5174"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5174/').then(response => { if (!response.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:
+  maven-cache:

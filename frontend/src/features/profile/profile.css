@@ -1,0 +1,51 @@
+.profile-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, .88fr);
+  gap: 23px;
+  align-items: start;
+}
+.account-panel, .profile-layout .profile-panel { padding: clamp(20px, 3vw, 30px); }
+.account-heading { display: flex; align-items: center; gap: 16px; }
+.account-heading h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: clamp(1.25rem, 3vw, 1.7rem);
+  letter-spacing: -.025em;
+}
+.account-avatar {
+  display: grid; place-items: center; flex: none;
+  width: 64px; height: 64px; border-radius: 17px;
+  background: var(--accent-bg); color: var(--accent);
+}
+.account-email {
+  display: flex; align-items: center; gap: 8px; margin: 7px 0 0;
+  color: var(--muted); overflow-wrap: anywhere; font-size: .99rem;
+}
+.account-email svg { flex: none; }
+.nickname-form { margin-top: 23px; }
+.nickname-form label { display: block; margin-bottom: 8px; font-size: .96rem; font-weight: 650; }
+.nickname-row, .account-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.nickname-form input {
+  flex: 1 1 160px; min-width: 0; min-height: 47px; padding: 9px 13px;
+  border: 1px solid var(--border-strong); border-radius: 8px;
+  background: var(--field); color: var(--text);
+}
+.nickname-row .button, .account-actions .button { min-height: 46px; padding-inline: 16px; }
+.account-actions { margin-top: 23px; }
+.profile-message { color: var(--muted); margin: 13px 0 0; line-height: 1.5; }
+.profile-error { color: var(--danger); }
+.profile-success { color: var(--positive); display: flex; align-items: center; gap: 7px; }
+.profile-layout .profile-panel h2 { font-size: 1.38rem; }
+.profile-layout .theme-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.profile-layout .theme-option:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.profile-layout .theme-preview { min-height: 66px; }
+.profile-layout .theme-label { min-height: 43px; font-size: .92rem; }
+.profile-panel .theme-settings legend { font-size: .95rem; }
+@media (max-width: 910px) {
+  .profile-layout { grid-template-columns: minmax(0, 1fr); gap: 15px; }
+}
+@media (max-width: 390px) {
+  .nickname-row .button { width: 100%; }
+  .account-avatar { width: 48px; height: 48px; border-radius: 12px; }
+  .account-email { font-size: .87rem; }
+}

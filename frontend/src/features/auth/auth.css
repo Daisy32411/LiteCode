@@ -1,0 +1,31 @@
+.auth-dialog {
+  width: min(440px, calc(100% - 30px)); max-height: calc(100% - 30px); padding: 26px;
+  border: 1px solid var(--border-strong); border-radius: 15px; background: var(--panel); color: inherit;
+  box-shadow: 0 24px 90px var(--shadow);
+}
+.auth-dialog::backdrop { background: var(--backdrop); }
+.icon-button { display: grid; place-items: center; border: 0; padding: 6px; border-radius: 5px; color: var(--muted); background: transparent; }
+.icon-button:hover { background: var(--surface-hover); color: var(--text); }
+.close-dialog { position: absolute; top: 17px; right: 17px; }
+.dialog-icon { width: 45px; height: 45px; border-radius: 11px; margin-bottom: 13px; }
+.auth-dialog h2 { font-size: 1.55rem; margin: 0 0 22px; letter-spacing: -.025em; }
+.auth-dialog form { display: grid; gap: 14px; }
+.auth-dialog label { display: grid; gap: 6px; color: var(--text); font-size: .86rem; font-weight: 600; }
+.auth-dialog input {
+  width: 100%; min-height: 42px; padding: 8px 11px; border: 1px solid var(--border-strong);
+  border-radius: 7px; color: var(--text); background: var(--field); font-weight: 400;
+}
+.auth-dialog input[aria-invalid="true"] { border-color: var(--danger); }
+.password-input { position: relative; }
+.password-input input { padding-right: 45px; }
+.password-input .icon-button { position: absolute; top: 6px; right: 6px; }
+.form-notice, .form-error { margin: 0; font-size: .85rem; line-height: 1.4; }
+.form-notice { display: flex; align-items: center; gap: 8px; color: var(--positive); }
+.form-error { color: var(--danger); }
+.submit { width: 100%; }
+.mode-switch { display: flex; flex-wrap: wrap; gap: 5px 8px; justify-content: center; margin-top: 15px; color: var(--muted); font-size: .83rem; }
+.mode-switch button { border: 0; padding: 0; color: var(--accent); background: transparent; font-weight: 650; }
+.mode-switch button:hover { text-decoration: underline; }
+
+
+.submit { min-height: 42px; }
