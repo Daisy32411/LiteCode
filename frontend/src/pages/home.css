@@ -1,0 +1,118 @@
+/* Responsive layout for the Home news feed. */
+.news-feed {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  max-width: 940px;
+}
+
+.news-feature {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
+  align-items: center;
+  gap: clamp(20px, 5vw, 56px);
+  padding: clamp(22px, 4vw, 38px);
+  background: linear-gradient(120deg, var(--accent-bg), var(--panel) 85%);
+}
+
+.news-kicker {
+  margin: 0 0 12px;
+  color: var(--accent);
+  font-size: .85rem;
+  font-weight: 650;
+}
+
+.news-feature h2 {
+  margin: 0;
+  font-size: clamp(1.8rem, 3.5vw, 2.55rem);
+  line-height: 1.08;
+  letter-spacing: -.045em;
+}
+
+.news-description {
+  margin: 10px 0 0;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.news-action {
+  max-width: 100%;
+  margin-top: 20px;
+  white-space: normal;
+}
+
+.news-action svg, .news-link svg {
+  flex: none;
+}
+
+.news-examples {
+  display: grid;
+  gap: 1px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--border-strong);
+}
+
+.news-example {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px clamp(14px, 3vw, 24px);
+  background: var(--field);
+}
+
+.news-example code {
+  color: var(--text);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: clamp(1rem, 3vw, 1.65rem);
+  letter-spacing: .085em;
+}
+
+.news-example span {
+  font-size: .84rem;
+  font-weight: 680;
+}
+
+.news-example-valid { color: var(--positive); }
+.news-example-invalid { color: var(--danger); }
+
+.news-update {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: clamp(20px, 3vw, 26px);
+}
+
+.news-update-icon {
+  margin-bottom: 14px;
+  color: var(--accent);
+}
+
+.news-update h2 {
+  margin: 0;
+  font-size: 1.22rem;
+  letter-spacing: -.025em;
+}
+
+.news-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 16px;
+  color: var(--accent);
+  font-size: .92rem;
+  font-weight: 650;
+}
+
+.news-link:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 680px) {
+  .news-feed, .news-feature {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
