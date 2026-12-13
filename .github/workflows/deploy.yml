@@ -17,11 +17,13 @@ jobs:
     steps:
       - name: Deploy on VPS
         env:
-          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_SSH_KEY_B64: ${{ secrets.VPS_SSH_KEY_B64 }}
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
         run: |
           umask 077
-          printf '%s\n' "$VPS_SSH_KEY" > "$RUNNER_TEMP/litecode_key"
+          : "${VPS_SSH_KEY_B64:?Missing GitHub secret VPS_SSH_KEY_B64}"
+          printf '%s' "$VPS_SSH_KEY_B64" | base64 --decode > "$RUNNER_TEMP/litecode_key"
+          ssh-keygen -y -P '' -f "$RUNNER_TEMP/litecode_key" >/dev/null
           printf '%s\n' "$VPS_KNOWN_HOSTS" > "$RUNNER_TEMP/litecode_known_hosts"
           ssh -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile="$RUNNER_TEMP/litecode_known_hosts" \
