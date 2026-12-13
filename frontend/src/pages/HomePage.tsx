@@ -58,6 +58,14 @@ export function HomePage() {
             Changed your mind? Press <kbd>Ctrl+Z</kbd> in the editor to get your draft back.
           </p>
         </article>
+
+        <article className="panel news-update" style={{ gridColumn: '1 / -1' }}>
+          <h2>Practice in random order</h2>
+          <p className="news-description">
+            Open any problem and click the shuffle button next to the navigation arrows.
+            The arrows will take you through the catalog in a random order.
+          </p>
+        </article>
       </section>
     </Page>
   )
