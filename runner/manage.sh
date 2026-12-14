@@ -7,13 +7,26 @@ runner_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 worker="$runner_dir/worker.mjs"
 state="$runner_dir/.state"
 pid_file="$state/worker.pid"
+unit_file="$state/worker.unit"
 log_file="$state/worker.log"
 port=${LITECODE_RUNNER_PORT:-8081}
 
+# Возвращает имя отдельного сервиса, созданного этим скриптом.
+worker_unit() {
+  [ -f "$unit_file" ] || return 1
+  unit_id=$(cat "$unit_file")
+  case "$unit_id" in ''|*[!0-9]*) return 1 ;; esac
+  printf 'litecode-java-runner-%s.service\n' "$unit_id"
+}
+
 # Не останавливаем чужой процесс, даже если PID-файл оказался устаревшим.
 managed_pid() {
-  [ -f "$pid_file" ] || return 1
-  pid=$(cat "$pid_file")
+  if unit=$(worker_unit); then
+    pid=$(systemctl show --property=MainPID --value "$unit") || return 1
+  else
+    [ -f "$pid_file" ] || return 1
+    pid=$(cat "$pid_file")
+  fi
   case "$pid" in ''|*[!0-9]*) return 1 ;; esac
   [ "$pid" -gt 1 ] || return 1
   kill -0 "$pid" 2>/dev/null || return 1
@@ -25,6 +38,18 @@ managed_pid() {
 }
 
 stop_worker() {
+  if unit=$(worker_unit); then
+    # После перезагрузки временный сервис может уже отсутствовать.
+    if ! systemctl stop "$unit" 2>/dev/null; then
+      load_state=$(systemctl show --property=LoadState --value "$unit" 2>/dev/null || true)
+      if [ "$load_state" != not-found ]; then
+        echo "Could not stop LiteCode runner service: $unit" >&2
+        return 1
+      fi
+    fi
+    rm -f "$unit_file"
+  fi
+
   if pid=$(managed_pid); then
     kill "$pid"
     attempts=0
@@ -66,11 +91,25 @@ start_worker() {
     fi
   fi
 
-  # TMPDIR внутри проекта доступен локальному Docker daemon для bind mount.
-  # nohup позволяет worker продолжать работу после завершения make.
-  nohup env LITECODE_RUNNER_HOST="$host" LITECODE_RUNNER_PORT="$port" \
-    TMPDIR="$state/tmp" node "$worker" > "$log_file" 2>&1 < /dev/null &
-  echo "$!" > "$pid_file"
+  # При деплое systemd запускает worker в отдельном сервисе.
+  # TMPDIR внутри проекта доступен Docker daemon для bind mount.
+  if [ -n "${INVOCATION_ID:-}" ] && [ "$(id -u)" -eq 0 ]; then
+    printf '%s\n' "$$" > "$unit_file"
+    : > "$log_file"
+    if ! systemd-run --quiet --collect --unit="$(worker_unit)" --service-type=exec \
+      --property=Restart=on-failure --property=RestartSec=2s \
+      --property="StandardOutput=append:$log_file" --property=StandardError=inherit \
+      --setenv="PATH=$PATH" --setenv="TMPDIR=$state/tmp" \
+      --setenv="LITECODE_RUNNER_HOST=$host" --setenv="LITECODE_RUNNER_PORT=$port" \
+      -- "$(command -v node)" "$worker"; then
+      stop_worker
+      return 1
+    fi
+  else
+    nohup env LITECODE_RUNNER_HOST="$host" LITECODE_RUNNER_PORT="$port" \
+      TMPDIR="$state/tmp" node "$worker" > "$log_file" 2>&1 < /dev/null &
+    echo "$!" > "$pid_file"
+  fi
 
   # GET /run -> 405: это проверка готовности HTTP, а не запуск решения.
   attempts=0
