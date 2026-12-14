@@ -9,6 +9,7 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { Worker } from 'node:worker_threads'
 
 const scriptPath = fileURLToPath(new URL('./run-java.sh', import.meta.url))
 const problems = JSON.parse(readFileSync(new URL('./problems.json', import.meta.url), 'utf8'))
@@ -72,8 +73,8 @@ async function readSubmission(request) {
 
   if (Object.hasOwn(submission, 'problemId')) {
     const id = typeof problemId === 'number' && Number.isSafeInteger(problemId)
-        ? String(problemId)
-        : typeof problemId === 'string' ? problemId : ''
+      ? String(problemId)
+      : typeof problemId === 'string' ? problemId : ''
 
     if (!/^[1-9][0-9]*$/.test(id)) {
       throw new RunError(400, 'Invalid problem ID')
@@ -161,6 +162,29 @@ function encodeCustomInput(problem, args) {
   }
 }
 
+// Runs the trusted solution with its own memory and time bounds.
+async function customExpected(method, args) {
+  const reference = new Worker(new URL('./reference.mjs', import.meta.url), {
+    workerData: { method, args },
+    resourceLimits: { maxOldGenerationSizeMb: 128 },
+  })
+  let timeout
+  try {
+    return await new Promise((resolve, reject) => {
+      timeout = setTimeout(() => reject(new RunError(503, 'The custom test reference timed out')), 10_000)
+      reference.once('message', result => {
+        if ('error' in result) reject(new RunError(400, result.error))
+        else resolve(result.expected)
+      })
+      reference.once('error', reject)
+      reference.once('exit', code => reject(new Error('Reference worker exited before replying: ' + code)))
+    })
+  } finally {
+    clearTimeout(timeout)
+    await reference.terminate()
+  }
+}
+
 // Одна сессия = один контейнер, одна компиляция, много последовательных тестов.
 class JudgeError extends Error {
   constructor(verdict, message, diagnostic = '') {
@@ -197,13 +221,13 @@ class JavaSession {
             this.fail(new RunError(503, 'Java runner is unavailable'), false)
           } else if (!this.ready) {
             this.fail(new JudgeError('COMPILE_ERROR',
-                code === 124 ? 'Compilation time limit exceeded' : 'Solution failed to compile',
-                diagnostic), false)
+              code === 124 ? 'Compilation time limit exceeded' : 'Solution failed to compile',
+              diagnostic), false)
           } else {
             const timedOut = code === 124
             this.fail(new JudgeError(timedOut ? 'TIME_LIMIT_EXCEEDED' : 'RUNTIME_ERROR',
-                timedOut ? 'Execution time limit exceeded' : 'Java process exited unexpectedly',
-                diagnostic), false)
+              timedOut ? 'Execution time limit exceeded' : 'Java process exited unexpectedly',
+              diagnostic), false)
           }
         }
         resolveClose({ code, signal })
@@ -291,7 +315,7 @@ class JavaSession {
 
   async start() {
     const line = await this.nextLine(compileTimeoutMs,
-        new JudgeError('COMPILE_ERROR', 'Compilation time limit exceeded'))
+      new JudgeError('COMPILE_ERROR', 'Compilation time limit exceeded'))
     if (line !== '__LITECODE_READY__') {
       throw new JudgeError('COMPILE_ERROR', 'Invalid compiler response')
     }
@@ -302,7 +326,7 @@ class JavaSession {
   async runCase(problem, input, timeout) {
     this.resetLogs()
     const response = this.nextLine(timeout,
-        new JudgeError('TIME_LIMIT_EXCEEDED', 'Execution time limit exceeded'))
+      new JudgeError('TIME_LIMIT_EXCEEDED', 'Execution time limit exceeded'))
     // Следующий тест отправляем только после результата предыдущего.
     if (!this.failure) this.child.stdin.write(input, 'utf8')
     const line = await response
@@ -339,7 +363,7 @@ function parseResult(line, problem) {
   const declared = result.returnType.replace(/^java\.lang\./, '')
   if (declared !== problem.returnType) {
     throw new JudgeError('RUNTIME_ERROR',
-        'Expected return type ' + problem.returnType + ', got ' + declared)
+      'Expected return type ' + problem.returnType + ', got ' + declared)
   }
   const memoryKb = result.memoryKb ?? null
   if (memoryKb !== null && (!Number.isSafeInteger(memoryKb) || memoryKb <= 0)) {
@@ -351,7 +375,7 @@ function parseResult(line, problem) {
 function exactMatch(expected, actual) {
   if (Array.isArray(expected)) {
     return Array.isArray(actual) && expected.length === actual.length &&
-        expected.every((value, index) => exactMatch(value, actual[index]))
+      expected.every((value, index) => exactMatch(value, actual[index]))
   }
   return expected === actual
 }
@@ -372,7 +396,7 @@ function normalizeGroups(value, type, sortInside) {
 export function matchesExpected(problem, expected, actual) {
   if (problem.returnType === 'long') {
     return typeof actual === 'string' && /^-?(0|[1-9][0-9]*)$/.test(actual) &&
-        String(expected) === actual
+      String(expected) === actual
   }
   switch (problem.comparison) {
     case 'exact': return exactMatch(expected, actual)
@@ -389,16 +413,16 @@ export function matchesExpected(problem, expected, actual) {
   }
 }
 
-function loadCases(problemId, problem, mode, inputArgs) {
+function loadCases(problemId, problem, mode, inputArgs, expected) {
   if (mode === 'CUSTOM') {
-    return [{ id: 1, name: 'Custom test', args: inputArgs }]
+    return [{ id: 1, name: 'Custom test', args: inputArgs, expected }]
   }
   if (mode === 'SAMPLE') {
     return [{
       id: 1, name: 'Public example',
       args: inputArgs ?? problem.sample.args,
       expected: problem.returnType === 'long'
-          ? String(problem.sample.expected) : problem.sample.expected,
+        ? String(problem.sample.expected) : problem.sample.expected,
     }]
   }
   // Читаем только один файл набора, а не весь каталог в память.
@@ -407,7 +431,7 @@ function loadCases(problemId, problem, mode, inputArgs) {
       suite.returnType !== problem.returnType || suite.comparison !== problem.comparison ||
       !Array.isArray(suite.tests) || suite.tests.length === 0 ||
       suite.tests.some((test, i) => test.id !== i + 1 || !Array.isArray(test.args) ||
-          !Object.hasOwn(test, 'expected'))) {
+        !Object.hasOwn(test, 'expected'))) {
     throw new Error('Invalid test suite for problem ' + problemId)
   }
   return suite.tests
@@ -429,7 +453,9 @@ function failedCase(test, actual, message, diagnostic) {
 
 export async function runSubmission({ source, problem, problemId, mode, legacy, args }) {
   const customInput = mode === 'CUSTOM' ? encodeCustomInput(problem, args) : null
-  const cases = loadCases(problemId, problem, mode, legacy || mode === 'CUSTOM' ? args : undefined)
+  const expected = mode === 'CUSTOM' ? await customExpected(problem.method, args) : undefined
+  const cases = loadCases(problemId, problem, mode, legacy || mode === 'CUSTOM' ? args : undefined, expected)
+  const timeLimitMs = problem.timeLimitMs ?? caseTimeoutMs
   const directory = await mkdtemp(join(tmpdir(), 'litecode-run-'))
   let session
   let passedTests = 0
@@ -451,9 +477,16 @@ export async function runSubmission({ source, problem, problemId, mode, legacy, 
       const remaining = deadline - Date.now()
       if (remaining <= 0) throw new JudgeError('TIME_LIMIT_EXCEEDED', 'Submission time limit exceeded')
       const input = customInput ?? encodeInput(problem, test.args)
-      const result = await session.runCase(problem, input, Math.min(caseTimeoutMs, remaining))
+      const result = await session.runCase(problem, input, Math.min(timeLimitMs, remaining))
 
-      if (mode === 'CUSTOM') return { ...result, status: 'COMPLETED' }
+      if (mode === 'CUSTOM') {
+        const answer = {
+          actual: result.answer,
+          expected: test.expected,
+          passed: matchesExpected(problem, test.expected, result.answer),
+        }
+        return { ...result, status: 'COMPLETED', answer }
+      }
 
       runtimeMs += result.runtimeMs
       // VmHWM is cumulative; keep the highest observed JVM resident-memory value.

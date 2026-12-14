@@ -110,19 +110,28 @@ function RunFeedback({ state, example, sample = false }: {
   </div>
   if (state.kind === 'error') return <div className="judge-notice error" role="alert"><CircleAlert size={18} /><div>{state.message}</div></div>
 
-  const failed = state.result.status === 'WRONG_ANSWER'
+  const output = state.result.answer
+  const custom = state.result.status === 'COMPLETED' && typeof output === 'object' && output !== null &&
+    'passed' in output && typeof output.passed === 'boolean' && 'actual' in output && 'expected' in output ? output : null
+  const failed = state.result.status === 'WRONG_ANSWER' || custom?.passed === false
   const label = { PASSED: 'Sample passed', WRONG_ANSWER: 'Wrong answer', COMPLETED: 'Completed' }[state.result.status]
   return <>
     <div className={'sample-result ' + (failed ? 'failure' : 'success')} role="status">
       {failed ? <CircleAlert size={20} /> : <CheckCircle2 size={20} />}
-      <div><strong>{label}</strong><span>{formatRuntime(state.result.runtimeMs)}</span></div>
+      <div><strong>{custom ? (custom.passed ? 'Custom test passed' : 'Wrong answer') : label}</strong><span>{formatRuntime(state.result.runtimeMs)}</span></div>
     </div>
     {example && <Example example={example} />}
-    {'answer' in state.result && <div className="test-value">
-      <div className="test-value-heading"><span>Your output</span></div>
-      <pre>{(JSON.stringify(state.result.answer, null, 2) ?? 'null').slice(0, 10000)}</pre>
-    </div>}
+    {'answer' in state.result && <RunOutput label="Your output" value={custom ? custom.actual : output} />}
+    {custom && <RunOutput label="Expected output" value={custom.expected} />}
   </>
+}
+
+// Renders an output as JSON, limited to a readable preview.
+function RunOutput({ label, value }: { label: string; value: unknown }) {
+  return <div className="test-value">
+    <div className="test-value-heading"><span>{label}</span></div>
+    <pre>{(JSON.stringify(value, null, 2) ?? 'null').slice(0, 10000)}</pre>
+  </div>
 }
 
 // Shows the sample run in its dock tab.

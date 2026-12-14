@@ -5,6 +5,7 @@
     "parameters": [{"name": "nums", "type": "int[]"}, {"name": "target", "type": "int"}],
     "returnType": "int[]",
     "comparison": "exact",
+    "timeLimitMs": 2000,
     "sample": {"args": [[8, 1, 6, 4], 10], "expected": [2, 3]}
   },
   "2": {
