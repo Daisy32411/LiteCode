@@ -1,7 +1,7 @@
 // Persistent docking model: tabs may move between three resizable regions.
 import { useCallback, useEffect, useState } from 'react'
 
-export const tabIds = ['statement', 'history', 'submission', 'editor', 'example', 'run'] as const
+export const tabIds = ['statement', 'history', 'submission', 'editor', 'example', 'custom', 'run'] as const
 export type TabId = typeof tabIds[number]
 export const zones = ['left', 'upper', 'lower'] as const
 export type Zone = typeof zones[number]
@@ -13,21 +13,23 @@ export type DockLayout = {
 }
 const defaultZone: Record<TabId, Zone> = {
   statement: 'left', history: 'left', submission: 'left',
-  editor: 'upper', example: 'lower', run: 'lower',
+  editor: 'upper', example: 'lower', custom: 'lower', run: 'lower',
 }
-const key = 'litecode.workspace.dock.v2'
+const key = 'litecode.workspace.dock.v3'
+const previousKey = 'litecode.workspace.dock.v2'
 export const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
 
 function initial(): DockLayout {
   return {
-    groups: { left: ['statement', 'history', 'submission'], upper: ['editor'], lower: ['example', 'run'] },
+    groups: { left: ['statement', 'history', 'submission'], upper: ['editor'], lower: ['example', 'custom', 'run'] },
     active: { left: 'statement', upper: 'editor', lower: 'example' },
     left: 43, upper: 66,
   }
 }
 function read(): DockLayout {
   try {
-    const stored = JSON.parse(localStorage.getItem(key) ?? 'null') as DockLayout | null
+    const current = localStorage.getItem(key)
+    const stored = JSON.parse(current ?? localStorage.getItem(previousKey) ?? 'null') as DockLayout | null
     if (!stored || !stored.groups || !stored.active) return initial()
     const seen = new Set<TabId>()
     const groups = {} as DockLayout['groups']
@@ -40,6 +42,12 @@ function read(): DockLayout {
         return true
       })
       active[zone] = groups[zone].includes(stored.active[zone] as TabId) ? stored.active[zone] : groups[zone][0] ?? null
+    }
+    if (current === null && !seen.has('custom')) {
+      const exampleZone = zones.find(zone => groups[zone].includes('example'))
+      const runZone = zones.find(zone => groups[zone].includes('run'))
+      if (exampleZone) groups[exampleZone].splice(groups[exampleZone].indexOf('example') + 1, 0, 'custom')
+      else if (runZone) groups[runZone].splice(groups[runZone].indexOf('run'), 0, 'custom')
     }
     return {
       groups, active,

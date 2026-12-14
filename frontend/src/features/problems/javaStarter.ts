@@ -36,6 +36,16 @@ export function supportsJavaRun(id: string): boolean {
   return Object.hasOwn(signatures, id)
 }
 
+// Reads the ordered parameter names and types from the Java starter signature.
+export function javaParameters(id: string): { type: string; name: string }[] {
+  if (!supportsJavaRun(id)) return []
+  const signature = signatures[id]
+  return signature.slice(signature.indexOf('(') + 1, -1).split(', ').filter(Boolean).map(parameter => {
+    const [type, name] = parameter.split(' ')
+    return { type, name }
+  })
+}
+
 export function javaStarter(id: string): string {
   if (!supportsJavaRun(id)) return ''
   return `public class Solution {

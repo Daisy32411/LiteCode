@@ -50,16 +50,14 @@ export async function getProblem(id: string, accessToken: string | null, signal:
   return { id: data.id, title: data.title, difficulty: data.difficulty, description: data.description, ...englishProblemDetails(data.title) }
 }
 
-type RunVerdict = 'PASSED' | 'WRONG_ANSWER'
-
 export type RunResult = {
-  status: RunVerdict
+  status: 'PASSED' | 'WRONG_ANSWER' | 'COMPLETED'
   runtimeMs?: number
   answer?: unknown
 }
 
 export async function runProblem(
-  id: string, source: string, token: string, signal: AbortSignal,
+  id: string, source: string, token: string, signal: AbortSignal, args?: unknown[],
 ): Promise<RunResult> {
   const response = await request('/problems/' + encodeURIComponent(id) + '/runs', {
     method: 'POST',
@@ -68,16 +66,25 @@ export async function runProblem(
       Authorization: 'Bearer ' + token,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ language: 'java', source }),
+    body: JSON.stringify({ language: 'java', source, args }),
   })
 
   const data: unknown = await response.json().catch(() => null)
-  if (typeof data === 'object' && data !== null && 'status' in data &&
-      (data.status === 'PASSED' || data.status === 'WRONG_ANSWER')) {
+  if (typeof data === 'object' && data !== null && 'status' in data) {
+    const status = data.status
+    if ((status !== 'PASSED' && status !== 'WRONG_ANSWER' && status !== 'COMPLETED') ||
+        (status === 'COMPLETED') !== (args !== undefined)) {
+      throw new ApiError(args === undefined
+        ? 'The server returned an invalid sample result.'
+        : 'The server did not return a custom test result.')
+    }
+    if (status === 'COMPLETED' && !('answer' in data)) {
+      throw new ApiError('The server did not return the custom test output.')
+    }
     const runtimeMs = 'runtimeMs' in data ? data.runtimeMs : undefined
     if (runtimeMs === undefined ||
         (typeof runtimeMs === 'number' && Number.isFinite(runtimeMs) && runtimeMs >= 0)) {
-      return { status: data.status, runtimeMs, ...('answer' in data ? { answer: data.answer } : {}) }
+      return { status, runtimeMs, ...('answer' in data ? { answer: data.answer } : {}) }
     }
   }
   throw new ApiError('The server returned an invalid run result.')

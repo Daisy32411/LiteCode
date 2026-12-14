@@ -1,12 +1,12 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   BookOpen, ChevronLeft, ChevronRight, CircleAlert, CodeXml,
-  FileQuestion, FlaskConical, List, LoaderCircle, LockKeyhole, Play, RotateCcw, Send, Shuffle, Terminal, CheckCircle2,
+  FileQuestion, FlaskConical, List, LoaderCircle, LockKeyhole, Play, RotateCcw, Send, Shuffle,
 } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { EmptyState } from '../components/EmptyState'
 import { ApiError } from '../api'
-import { getProblem, listProblems, runProblem, type ProblemDetails, type RunResult } from '../features/problems/api'
+import { getProblem, listProblems, runProblem, type ProblemDetails } from '../features/problems/api'
 import { getSubmission, getSubmissions, isJudging, submitProblem, type SubmissionDetails, type SubmissionHistory, type SubmissionItem } from '../features/problems/submissionsApi'
 import { Difficulty } from '../features/problems/Difficulty'
 import type { CodeEditorHandle } from '../features/problems/CodeEditor'
@@ -15,7 +15,8 @@ import { languages, readLanguage, type Language } from '../features/problems/edi
 import { supportsJavaRun } from '../features/problems/javaStarter'
 import { useDockLayout, type TabId } from '../features/problems/dockLayout'
 import { DockMenu, DockWorkspace } from '../features/problems/DockWorkspace'
-import { HistoryPanel, JudgementPanel, formatRuntime } from '../features/problems/SubmissionPanels'
+import { HistoryPanel, JudgementPanel } from '../features/problems/SubmissionPanels'
+import { CustomTestPanel, Example, RunPanel, type RunState } from '../features/problems/RunPanels'
 import '../features/problems/problems.css'
 import '../features/problems/workspace.css'
 
@@ -75,7 +76,6 @@ function ProblemArrow({ problem, direction }: { problem?: { id: number; title: s
     : <button type="button" className="work-icon" aria-label={direction + ' problem'} disabled><Icon size={19} /></button>
 }
 
-type RunState = { kind: 'idle' } | { kind: 'running' } | { kind: 'complete'; result: RunResult } | { kind: 'error'; message: string }
 const messageOf = (error: unknown, fallback: string) => error instanceof ApiError
   ? error.status === 401 ? 'Your session expired. Sign in again.' : error.message : fallback
 
@@ -85,6 +85,8 @@ function ProblemContent({ id, nav, accessToken, onLogin, light }: Props & { id: 
   const dock = useDockLayout()
   const [language, setLanguage] = useState(readLanguage)
   const [runState, setRunState] = useState<RunState>({ kind: 'idle' })
+  const [customRunState, setCustomRunState] = useState<RunState>({ kind: 'idle' })
+  const [customValues, setCustomValues] = useState<Record<string, string>>({})
   const [draftLanguage, setDraftLanguage] = useState<Language | null>(null)
   const codeEditor = useRef<CodeEditorHandle | null>(null)
   const source = useRef('')
@@ -109,7 +111,8 @@ function ProblemContent({ id, nav, accessToken, onLogin, light }: Props & { id: 
   const judging = (detail ?? preview) != null && isJudging((detail ?? preview)!.status)
 
   const supportsRun = supportsJavaRun(id) && language === 'java'
-  const canRun = supportsRun && accessToken !== null && draftLanguage === language && runState.kind !== 'running' && !submitting && !judging
+  const running = runState.kind === 'running' || customRunState.kind === 'running'
+  const canRun = supportsRun && accessToken !== null && draftLanguage === language && !running && !submitting && !judging
   const canSubmit = canRun
 
   const updateSource = useCallback((currentLanguage: Language, draft: string) => {
@@ -176,6 +179,7 @@ function ProblemContent({ id, nav, accessToken, onLogin, light }: Props & { id: 
     setLanguage(value)
     setDraftLanguage(null)
     setRunState({ kind: 'idle' })
+    setCustomRunState({ kind: 'idle' })
     try { localStorage.setItem('litecode.editor-language', value) } catch { /* optional preference */ }
   }
 
@@ -187,17 +191,19 @@ function ProblemContent({ id, nav, accessToken, onLogin, light }: Props & { id: 
     dock.open('submission')
   }
 
-  async function runSample() {
+  // Runs the sample or custom arguments using the same execution lock.
+  async function run(args?: unknown[]) {
     if (!canRun || !accessToken || activeRun.current || activeSubmit.current) return
+    const setResult = args === undefined ? setRunState : setCustomRunState
     const controller = new AbortController()
     activeRun.current = controller
-    setRunState({ kind: 'running' })
-    dock.open('run')
+    setResult({ kind: 'running' })
+    if (args === undefined) dock.open('run')
     try {
-      const result = await runProblem(id, source.current, accessToken, controller.signal)
-      if (!controller.signal.aborted) setRunState({ kind: 'complete', result })
+      const result = await runProblem(id, source.current, accessToken, controller.signal, args)
+      if (!controller.signal.aborted) setResult({ kind: 'complete', result })
     } catch (error) {
-      if (!controller.signal.aborted) setRunState({ kind: 'error', message: messageOf(error, 'Could not run the solution.') })
+      if (!controller.signal.aborted) setResult({ kind: 'error', message: messageOf(error, 'Could not run the solution.') })
     } finally {
       activeRun.current = null
     }
@@ -231,7 +237,7 @@ function ProblemContent({ id, nav, accessToken, onLogin, light }: Props & { id: 
     {state.kind === 'ready' && <>
       <span className="work-task-name">{state.data.title}</span>
       <div className="work-actions">
-        <button className="work-run-button" type="button" onClick={runSample} disabled={!canRun}
+        <button className="work-run-button" type="button" onClick={() => void run()} disabled={!canRun}
           title={supportsRun ? 'Run the public sample' : 'Java execution is available for supported problems'}>
           {runState.kind === 'running' ? <LoaderCircle size={16} className="loading-icon" /> : <Play size={16} />}
           <span>{runState.kind === 'running' ? 'Running' : 'Run'}</span>
@@ -269,7 +275,7 @@ function ProblemContent({ id, nav, accessToken, onLogin, light }: Props & { id: 
         onHistory={() => dock.open('history')} />
       case 'editor': return <div className="work-editor">
         <div className="work-editor-toolbar"><CodeXml size={17} /><select className="work-language" aria-label="Programming language"
-          value={language} onChange={event => changeLanguage(event.target.value as Language)}>
+          value={language} disabled={running} onChange={event => changeLanguage(event.target.value as Language)}>
           {Object.entries(languages).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
         </select>
           <button type="button" className="work-icon editor-reset" title="Reset to starter code" aria-label="Reset to starter code"
@@ -285,6 +291,11 @@ function ProblemContent({ id, nav, accessToken, onLogin, light }: Props & { id: 
         <header className="test-pane-heading"><FlaskConical size={17} /><h3>Public example</h3></header>
         {problem.example ? <Example example={problem.example} /> : <p className="challenge-hint">No sample test is available.</p>}
       </div>
+      case 'custom': return <CustomTestPanel id={id} values={customValues} canRun={canRun} supportsRun={supportsRun} state={customRunState}
+        onChange={(name, value) => {
+          setCustomValues(previous => ({ ...previous, [name]: value }))
+          setCustomRunState({ kind: 'idle' })
+        }} onRun={args => void run(args)} />
       case 'run': return <RunPanel state={runState} supportsRun={supportsRun} example={problem.example} />
     }
   }
@@ -292,13 +303,6 @@ function ProblemContent({ id, nav, accessToken, onLogin, light }: Props & { id: 
     {toolbar}
     <DockWorkspace dock={dock} render={render} />
   </>
-}
-
-function Example({ example }: { example: NonNullable<ProblemDetails['example']> }) {
-  return <dl className="challenge-example">
-    <dt>Input</dt><dd><code>{example.input}</code></dd>
-    <dt>Expected output</dt><dd><code>{example.output}</code></dd>
-  </dl>
 }
 
 function ProblemStatement({ problem }: { problem: ProblemDetails }) {
@@ -311,19 +315,3 @@ function ProblemStatement({ problem }: { problem: ProblemDetails }) {
   </article>
 }
 
-function RunPanel({ state, supportsRun, example }: { state: RunState; supportsRun: boolean; example?: ProblemDetails['example'] }) {
-  return <div className="test-pane">
-    <header className="test-pane-heading"><Terminal size={17} /><h3>Sample result</h3></header>
-    {state.kind === 'running' && <div className="judge-empty compact"><LoaderCircle size={25} className="loading-icon" /><b>Running your sample…</b></div>}
-    {state.kind === 'complete' && <>
-      <div className={'sample-result ' + (state.result.status === 'PASSED' ? 'success' : 'failure')} role="status">
-        {state.result.status === 'PASSED' ? <CheckCircle2 size={20} /> : <CircleAlert size={20} />}
-        <div><strong>{state.result.status === 'PASSED' ? 'Sample passed' : 'Wrong answer'}</strong><span>{formatRuntime(state.result.runtimeMs)}</span></div>
-      </div>
-      {example && <Example example={example} />}
-      {'answer' in state.result && <div className="test-value"><div className="test-value-heading"><span>Your output</span></div><pre>{(JSON.stringify(state.result.answer, null, 2) ?? 'null').slice(0, 10000)}</pre></div>}
-    </>}
-    {state.kind === 'error' && <div className="judge-notice error" role="alert"><CircleAlert size={18} /><div>{state.message}</div></div>}
-    {state.kind === 'idle' && <div className="judge-empty compact"><Terminal size={24} /><b>{supportsRun ? 'Run your code to see the result' : 'Java execution only'}</b></div>}
-  </div>
-}

@@ -1,6 +1,6 @@
 // Draggable tab strips, keyboard-accessible splitters and reusable dock regions.
 import { useRef, useState, type DragEvent, type ReactNode, type RefObject } from 'react'
-import { BookOpen, History, ClipboardCheck, CodeXml, FlaskConical, Terminal, GripVertical, LayoutGrid, RotateCcw, X, type LucideIcon } from 'lucide-react'
+import { BookOpen, History, ClipboardCheck, CodeXml, FlaskConical, ListPlus, Terminal, GripVertical, LayoutGrid, RotateCcw, X, type LucideIcon } from 'lucide-react'
 import { tabIds, zones, type DockController, type TabId, type Zone } from './dockLayout'
 
 const tabInfo: Record<TabId, { title: string; icon: LucideIcon }> = {
@@ -9,6 +9,7 @@ const tabInfo: Record<TabId, { title: string; icon: LucideIcon }> = {
   submission: { title: 'Judgement', icon: ClipboardCheck },
   editor: { title: 'Editor', icon: CodeXml },
   example: { title: 'Test case', icon: FlaskConical },
+  custom: { title: 'Custom Test', icon: ListPlus },
   run: { title: 'Run result', icon: Terminal },
 }
 
