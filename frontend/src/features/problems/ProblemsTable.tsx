@@ -2,8 +2,9 @@ import { ArrowUpRight, CircleCheck } from 'lucide-react'
 import { Link } from 'react-router'
 import type { ProblemListItem } from './api'
 import { Difficulty } from './Difficulty'
+import { ProblemTopics } from './ProblemTopics'
 
-export function ProblemsTable({ problems }: { problems: ProblemListItem[] }) {
+export function ProblemsTable({ problems, selectedTag }: { problems: ProblemListItem[]; selectedTag: string }) {
   return (
     <table className="problems-table">
       <thead>
@@ -23,6 +24,7 @@ export function ProblemsTable({ problems }: { problems: ProblemListItem[] }) {
                 <span>{problem.title}</span>
                 <ArrowUpRight size={17} aria-hidden="true" />
               </Link>
+              <ProblemTopics tags={problem.tags} selectedTag={selectedTag} />
             </td>
             <td><Difficulty value={problem.difficulty} /></td>
           </tr>

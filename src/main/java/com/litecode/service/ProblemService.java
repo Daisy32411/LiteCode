@@ -2,6 +2,7 @@ package com.litecode.service;
 
 import com.litecode.dto.ProblemDetails;
 import com.litecode.dto.ProblemListItem;
+import com.litecode.dto.ProblemProgress;
 import com.litecode.entity.Problem;
 import com.litecode.entity.SubmissionStatus;
 import com.litecode.exception.ProblemNotFoundException;
@@ -12,6 +13,9 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Set;
+import java.util.TreeMap;
+
+/** Собирает каталог, условия задач и прогресс пользователя. */
 
 @Service
 public class ProblemService {
@@ -27,6 +31,7 @@ public class ProblemService {
         this.submissionRepository = submissionRepository;
     }
 
+    // Возвращает задачи с тегами и отметкой, решены ли они пользователем
     public List<ProblemListItem> listProblems(Long userId) {
         Set<Long> solvedIds = Set.copyOf(submissionRepository.findSolvedProblemIds(
                 userId,
@@ -40,11 +45,13 @@ public class ProblemService {
                         problem.getId(),
                         problem.getTitle(),
                         problem.getDifficulty(),
-                        solvedIds.contains(problem.getId())
+                        solvedIds.contains(problem.getId()),
+                        problem.getTags()
                 ))
                 .toList();
     }
 
+    // Возвращает условие и теги одной задачи
     public ProblemDetails getProblem(Long id) {
         Problem problem = problemRepository.findById(id)
                 .orElseThrow(ProblemNotFoundException::new);
@@ -53,7 +60,36 @@ public class ProblemService {
                 problem.getId(),
                 problem.getTitle(),
                 problem.getDifficulty(),
-                problem.getDescription()
+                problem.getDescription(),
+                problem.getTags()
         );
+    }
+
+    // Считает общий прогресс и прогресс по каждой теме
+    public ProblemProgress getProgress(Long userId) {
+        List<ProblemListItem> problems = listProblems(userId);
+
+        int solvedTotal  = 0;
+        TreeMap<String, ProblemProgress.TopicProgress> topics = new TreeMap<>();
+
+        for (ProblemListItem problem : problems) {
+            int solved = problem.solved() ? 1 : 0;
+
+            solvedTotal += solved;
+
+            for (String tag : problem.tags()) {
+                topics.merge(
+                        tag,
+                        new ProblemProgress.TopicProgress(tag, solved, 1),
+                        (current, added) -> new ProblemProgress.TopicProgress(
+                                tag,
+                                current.solved() + added.solved(),
+                                current.total() + added.total()
+                        )
+                );
+            }
+        }
+
+        return new ProblemProgress(solvedTotal, problems.size(), List.copyOf(topics.values()));
     }
 }

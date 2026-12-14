@@ -11,6 +11,7 @@ import { HomePage } from './pages/HomePage'
 import { LeaderboardPage } from './pages/LeaderboardPage'
 import { ProblemPage } from './pages/ProblemPage'
 import { ProblemsPage } from './pages/ProblemsPage'
+import { ProgressPage } from './pages/ProgressPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { StorePage } from './pages/StorePage'
 
@@ -50,6 +51,9 @@ export function App() {
         } />
         <Route path="/problems/:id" element={
           <ProblemPage accessToken={accessToken} onLogin={() => setMode('login')} light={theme === 'light'} />
+        } />
+        <Route path="/progress" element={
+          <ProgressPage accessToken={accessToken} onLogin={() => setMode('login')} />
         } />
         <Route path="/discuss" element={<DiscussPage />} />
         <Route path="/leaderboard" element={<LeaderboardPage />} />

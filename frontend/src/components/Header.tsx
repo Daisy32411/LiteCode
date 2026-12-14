@@ -5,6 +5,7 @@ import type { AuthMode } from '../features/auth/types'
 const links = [
   { to: '/', label: 'Home' },
   { to: '/problems', label: 'Problems' },
+  { to: '/progress', label: 'Progress' },
   { to: '/discuss', label: 'Discuss' },
   { to: '/leaderboard', label: 'Leaderboard' },
   { to: '/store', label: 'Store' },

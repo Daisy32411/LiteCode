@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { CircleAlert, CircleCheck, ListTodo, LoaderCircle, LockKeyhole, Search, SearchX, X } from 'lucide-react'
 import { EmptyState } from '../components/EmptyState'
 import { Page } from '../components/Page'
@@ -18,6 +19,8 @@ export function ProblemsPage({ accessToken, onLogin }: Props) {
   const [query, setQuery] = useState('')
   const [difficulty, setDifficulty] = useState('')
   const [solvedOnly, setSolvedOnly] = useState(false)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tag = searchParams.get('tag') ?? ''
 
   const problems = state.kind === 'ready' ? state.data : []
   const solvedCount = problems.filter(problem => problem.solved).length
@@ -25,20 +28,31 @@ export function ProblemsPage({ accessToken, onLogin }: Props) {
   const visible = problems.filter(problem =>
     (!solvedOnly || problem.solved) &&
     (!difficulty || problem.difficulty === difficulty) &&
+    (!tag || problem.tags.includes(tag)) &&
     (problem.title.toLowerCase().includes(search) || String(problem.id) === search),
   )
+
+  // Keeps the topic selection in the URL for links, refresh and browser history.
+  function changeTag(value: string) {
+    const params = new URLSearchParams(searchParams)
+    if (value) params.set('tag', value)
+    else params.delete('tag')
+    setSearchParams(params)
+  }
 
   // Restores the full catalog after an empty filter result.
   function resetFilters() {
     setQuery('')
     setDifficulty('')
     setSolvedOnly(false)
+    if (tag) changeTag('')
   }
 
   return (
     <Page title="Problems">
       <div className="catalog-layout">
-        {state.kind === 'ready' && <CatalogFilters problems={problems} selected={difficulty} onChange={setDifficulty} />}
+        {state.kind === 'ready' && <CatalogFilters problems={problems} selected={difficulty}
+          onChange={setDifficulty} tag={tag} onTagChange={changeTag} />}
         <section className="panel catalog-panel" aria-label="Problem catalog" aria-busy={state.kind === 'loading'}>
           <div className="catalog-toolbar">
             <div className="catalog-search">
@@ -55,7 +69,7 @@ export function ProblemsPage({ accessToken, onLogin }: Props) {
               <span className="catalog-count" role="status">{visible.length} / {problems.length}</span>
             </div>}
           </div>
-          <ProblemsTable problems={visible} />
+          <ProblemsTable problems={visible} selectedTag={tag} />
           {state.kind === 'loading' && <EmptyState icon={<LoaderCircle className="loading-icon" size={25} />} title="Loading problems…" />}
           {state.kind === 'ready' && visible.length === 0 && (
             problems.length === 0

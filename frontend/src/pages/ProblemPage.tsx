@@ -9,6 +9,7 @@ import { ApiError } from '../api'
 import { getProblem, listProblems, runProblem, type ProblemDetails } from '../features/problems/api'
 import { getSubmission, getSubmissions, isJudging, submitProblem, type SubmissionDetails, type SubmissionHistory, type SubmissionItem } from '../features/problems/submissionsApi'
 import { Difficulty } from '../features/problems/Difficulty'
+import { ProblemTopics } from '../features/problems/ProblemTopics'
 import type { CodeEditorHandle } from '../features/problems/CodeEditor'
 import { useProblemData } from '../features/problems/useProblemData'
 import { languages, readLanguage, type Language } from '../features/problems/editorSettings'
@@ -309,6 +310,7 @@ function ProblemStatement({ problem }: { problem: ProblemDetails }) {
   return <article className="problem-reading">
     <div className="problem-reading-top"><span className="work-eyebrow"><BookOpen size={14} /> PROBLEM {String(problem.id).padStart(2, '0')}</span><Difficulty value={problem.difficulty} /></div>
     <h1>{problem.title}</h1>
+    <ProblemTopics tags={problem.tags} />
     <p className="problem-description">{problem.description}</p>
     {problem.example && <section><h2><FlaskConical size={16} /> Example</h2><Example example={problem.example} /></section>}
     {problem.constraints && <section><h2>Constraints</h2><p className="problem-constraints">{problem.constraints}</p></section>}

@@ -2,6 +2,10 @@ package com.litecode.entity;
 
 import jakarta.persistence.*;
 
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
 /** JPA-сущность, которая описывает задачу из таблицы problems. */
 
 @Entity
@@ -15,6 +19,14 @@ public class Problem {
     private String title;
     private String description;
     private String difficulty;
+
+    @ElementCollection
+    @CollectionTable(
+            name = "problem_tags",
+            joinColumns = @JoinColumn(name = "problem_id")
+    )
+    @Column(name = "tag", nullable = false, length = 40)
+    private Set<String> tags = new HashSet<>();
 
     protected Problem() {}
 
@@ -31,4 +43,9 @@ public class Problem {
     }
 
     public String getDescription() { return description; }
+
+    // Возвращает теги задачи в стабильном порядке
+    public List<String> getTags() {
+        return tags.stream().sorted().toList();
+    }
 }

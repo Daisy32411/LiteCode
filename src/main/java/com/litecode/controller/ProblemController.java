@@ -121,6 +121,14 @@ public class ProblemController {
         );
     }
 
+    // Отдаёт прогресс пользователя, чей токен пришёл в запросе
+    @GetMapping("/api/problems/progress")
+    public ProblemProgress getProgress(@AuthenticationPrincipal Jwt jwt) {
+        Long userId = getUserId(jwt);
+
+        return problemService.getProgress(userId);
+    }
+
     // Извлекает ID авторизованного пользователя из JWT
     private Long getUserId(Jwt jwt) {
         if (jwt == null) {

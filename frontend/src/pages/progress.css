@@ -1,0 +1,88 @@
+.progress-layout {
+  display: grid;
+  gap: 26px;
+  width: min(100%, 1040px);
+}
+
+.progress-overview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: clamp(18px, 3vw, 32px);
+}
+
+.progress-overview-copy { flex: 1; min-width: 0; max-width: 440px; }
+.progress-overview h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.06rem;
+  font-weight: 650;
+}
+.progress-overview h2 svg { color: var(--accent); flex-shrink: 0; }
+.progress-score {
+  margin: 8px 0 15px;
+  font-size: clamp(2rem, 4vw, 3.25rem);
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: -.04em;
+  font-variant-numeric: tabular-nums;
+}
+.progress-score span { color: var(--muted); font-size: .57em; font-weight: 590; letter-spacing: -.02em; }
+.progress-browse { flex-shrink: 0; }
+.progress-section-heading { margin: 0 0 13px; font-size: 1.28rem; letter-spacing: -.02em; }
+.progress-topics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.progress-topic {
+  display: grid;
+  gap: 13px;
+  padding: 15px 17px;
+}
+.progress-topic:hover { border-color: var(--border-strong); background: var(--surface); }
+.progress-topic-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.progress-topic-heading strong { font-size: .97rem; font-weight: 660; overflow-wrap: anywhere; }
+.progress-topic-heading span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: .86rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.progress-topic-heading svg { flex-shrink: 0; }
+.progress-topic:hover .progress-topic-heading svg { color: var(--accent); }
+.progress-bar {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 7px;
+  border: 0;
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--border);
+  color: var(--accent);
+}
+.progress-overview .progress-bar { height: 9px; }
+.progress-bar::-webkit-progress-bar { background: var(--border); }
+.progress-bar::-webkit-progress-value { background: var(--accent); border-radius: inherit; }
+.progress-bar::-moz-progress-bar { background: var(--accent); border-radius: inherit; }
+.progress-no-topics { color: var(--muted); margin: 0; }
+
+@media (max-width: 620px) {
+  .progress-layout { gap: 21px; }
+  .progress-topics { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 420px) {
+  .progress-overview { flex-direction: column; align-items: stretch; gap: 15px; }
+  .progress-browse { align-self: flex-start; }
+}
