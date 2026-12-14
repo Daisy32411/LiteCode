@@ -20,9 +20,16 @@ const maxBodyBytes = 1_500_000
 const maxResultBytes = 4 * 1024 * 1024
 const maxLogBytes = 64 * 1024
 const compileTimeoutMs = 20_000
-const caseTimeoutMs = 10_000
+const defaultCaseTimeoutMs = 10_000
 const submissionTimeoutMs = 100_000
 let running = false
+
+for (const [id, problem] of Object.entries(problems)) {
+  const limit = problem.timeLimitMs ?? defaultCaseTimeoutMs
+  if (!Number.isSafeInteger(limit) || limit <= 0 || limit > submissionTimeoutMs) {
+    throw new Error('Invalid timeLimitMs for problem ' + id)
+  }
+}
 
 class RunError extends Error {
   constructor(status, message) {
@@ -323,10 +330,10 @@ class JavaSession {
     this.resetLogs()
   }
 
-  async runCase(problem, input, timeout) {
+  async runCase(problem, input, timeout, timeoutMessage) {
     this.resetLogs()
     const response = this.nextLine(timeout,
-      new JudgeError('TIME_LIMIT_EXCEEDED', 'Execution time limit exceeded'))
+      new JudgeError('TIME_LIMIT_EXCEEDED', timeoutMessage))
     // Следующий тест отправляем только после результата предыдущего.
     if (!this.failure) this.child.stdin.write(input, 'utf8')
     const line = await response
@@ -455,7 +462,7 @@ export async function runSubmission({ source, problem, problemId, mode, legacy, 
   const customInput = mode === 'CUSTOM' ? encodeCustomInput(problem, args) : null
   const expected = mode === 'CUSTOM' ? await customExpected(problem.method, args) : undefined
   const cases = loadCases(problemId, problem, mode, legacy || mode === 'CUSTOM' ? args : undefined, expected)
-  const timeLimitMs = problem.timeLimitMs ?? caseTimeoutMs
+  const timeLimitMs = problem.timeLimitMs ?? defaultCaseTimeoutMs
   const directory = await mkdtemp(join(tmpdir(), 'litecode-run-'))
   let session
   let passedTests = 0
@@ -469,15 +476,20 @@ export async function runSubmission({ source, problem, problemId, mode, legacy, 
     await chmod(solutionPath, 0o644)
     const containerName = 'litecode-submission-' + randomUUID()
     session = new JavaSession(solutionPath, containerName)
-    const deadline = Date.now() + submissionTimeoutMs
+    const deadline = performance.now() + submissionTimeoutMs
     await session.start()
 
     for (const test of cases) {
       currentTest = test
-      const remaining = deadline - Date.now()
-      if (remaining <= 0) throw new JudgeError('TIME_LIMIT_EXCEEDED', 'Submission time limit exceeded')
       const input = customInput ?? encodeInput(problem, test.args)
-      const result = await session.runCase(problem, input, Math.min(timeLimitMs, remaining))
+      // The full submission budget includes compilation and time between tests.
+      const remaining = deadline - performance.now()
+      const submissionTimeout = 'Submission time limit exceeded'
+      if (remaining <= 0) throw new JudgeError('TIME_LIMIT_EXCEEDED', submissionTimeout)
+      const timeoutMessage = remaining <= timeLimitMs
+        ? submissionTimeout
+        : `Execution time limit exceeded (${timeLimitMs} ms per test)`
+      const result = await session.runCase(problem, input, Math.ceil(Math.min(timeLimitMs, remaining)), timeoutMessage)
 
       if (mode === 'CUSTOM') {
         const answer = {

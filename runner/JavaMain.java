@@ -31,6 +31,9 @@ public class JavaMain {
 
         PrintStream output = System.out;
 
+        output.println("__LITECODE_READY__");
+        output.flush();
+
         String methodName;
 
         while ((methodName = reader.readLine()) != null) {
