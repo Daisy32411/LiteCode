@@ -23,19 +23,38 @@ const compileTimeoutMs = 20_000
 const defaultCaseTimeoutMs = 10_000
 const submissionTimeoutMs = 100_000
 const runners = {
-  java: { name: 'Java', sourceFile: 'Solution.java', encode: encodeInput },
-  python: { name: 'Python', sourceFile: 'Solution.py', encode: encodeJsonInput },
-  javascript: { name: 'JavaScript', sourceFile: 'Solution.js', encode: encodeJsonInput },
-  typescript: { name: 'TypeScript', sourceFile: 'Solution.ts', encode: encodeJsonInput },
-  cpp: { name: 'C++', sourceFile: 'Solution.cpp', encode: encodeJsonInput },
-  go: { name: 'Go', sourceFile: 'Solution.go', encode: encodeJsonInput },
+  java: { timeFactor: 1, name: 'Java', sourceFile: 'Solution.java', encode: encodeInput },
+  python: { timeFactor: 2, name: 'Python', sourceFile: 'Solution.py', encode: encodeJsonInput },
+  javascript: { timeFactor: 1, name: 'JavaScript', sourceFile: 'Solution.js', encode: encodeJsonInput },
+  typescript: { timeFactor: 1, name: 'TypeScript', sourceFile: 'Solution.ts', encode: encodeJsonInput },
+  cpp: { timeFactor: 0.6, name: 'C++', sourceFile: 'Solution.cpp', encode: encodeJsonInput },
+  go: { timeFactor: 0.8, name: 'Go', sourceFile: 'Solution.go', encode: encodeJsonInput },
 }
 let running = false
+
+// The per-test clock includes input transfer and result encoding.
+function caseLimitMs(problem, language) {
+  const override = problem.timeLimitMsByLanguage?.[language]
+  if (override !== undefined) return override
+  const baseMs = problem.timeLimitMs ?? defaultCaseTimeoutMs
+  return Math.max(1000, Math.ceil(baseMs * runners[language].timeFactor))
+}
 
 for (const [id, problem] of Object.entries(problems)) {
   const limit = problem.timeLimitMs ?? defaultCaseTimeoutMs
   if (!Number.isSafeInteger(limit) || limit <= 0 || limit > submissionTimeoutMs) {
     throw new Error('Invalid timeLimitMs for problem ' + id)
+  }
+  const overrides = problem.timeLimitMsByLanguage ?? {}
+  if (typeof overrides !== 'object' || Array.isArray(overrides) ||
+      Object.keys(overrides).some(language => !Object.hasOwn(runners, language))) {
+    throw new Error('Invalid timeLimitMsByLanguage for problem ' + id)
+  }
+  for (const language of Object.keys(runners)) {
+    const ms = caseLimitMs(problem, language)
+    if (!Number.isSafeInteger(ms) || ms <= 0 || ms > submissionTimeoutMs) {
+      throw new Error('Invalid time limit for problem ' + id + ' and ' + language)
+    }
   }
 }
 
@@ -489,7 +508,7 @@ export async function runSubmission({ source, problem, problemId, mode, legacy, 
   const { encode, sourceFile } = runners[language]
   const expected = mode === 'CUSTOM' ? await customExpected(problem.method, args) : undefined
   const cases = loadCases(problemId, problem, mode, legacy || mode === 'CUSTOM' ? args : undefined, expected)
-  const timeLimitMs = problem.timeLimitMs ?? defaultCaseTimeoutMs
+  const timeLimitMs = caseLimitMs(problem, language)
   const directory = await mkdtemp(join(tmpdir(), 'litecode-run-'))
   let session
   let passedTests = 0

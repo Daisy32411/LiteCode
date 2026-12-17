@@ -6,6 +6,7 @@
     "returnType": "int[]",
     "comparison": "exact",
     "timeLimitMs": 2000,
+    "timeLimitMsByLanguage": {"java": 1000},
     "sample": {"args": [[8, 1, 6, 4], 10], "expected": [2, 3]}
   },
   "2": {
