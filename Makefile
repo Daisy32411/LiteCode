@@ -10,7 +10,7 @@ help:
 	  'make up                Собрать и запустить весь LiteCode' \
 	  'make rebuild           Пересобрать и запустить LiteCode' \
 	  'make restart-backend    Перезапустить Spring после изменений в Java' \
-	  'make restart-runner     Пересобрать Java runner и перезапустить worker' \
+	  'make restart-runner     Пересобрать образы раннеров и перезапустить worker' \
 	  'make stop              Остановить все сервисы' \
 	  'make down              Удалить контейнеры, сохранив данные PostgreSQL' \
 	  'make ps                Показать состояние сервисов' \
@@ -30,6 +30,7 @@ rebuild: restart-runner
 
 restart-runner:
 	docker build -t litecode-java-runner ./runner
+	docker build -f ./runner/Dockerfile.python -t litecode-python-runner ./runner
 	sh runner/manage.sh start
 
 restart-backend:

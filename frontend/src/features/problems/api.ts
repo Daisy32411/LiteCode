@@ -1,5 +1,6 @@
 import { ApiError, request } from '../../api'
 import { englishProblemDetails, englishProblemTitle } from './englishCatalog'
+import type { Language } from './editorSettings'
 
 type ProblemSummary = {
   id: number
@@ -109,7 +110,7 @@ export type RunResult = {
 }
 
 export async function runProblem(
-  id: string, source: string, token: string, signal: AbortSignal, args?: unknown[],
+  id: string, source: string, token: string, signal: AbortSignal, args?: unknown[], language: Language = 'java',
 ): Promise<RunResult> {
   const response = await request('/problems/' + encodeURIComponent(id) + '/runs', {
     method: 'POST',
@@ -118,7 +119,7 @@ export async function runProblem(
       Authorization: 'Bearer ' + token,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ language: 'java', source, args }),
+    body: JSON.stringify({ language, source, args }),
   })
 
   const data: unknown = await response.json().catch(() => null)

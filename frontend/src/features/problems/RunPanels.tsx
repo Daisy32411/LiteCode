@@ -2,7 +2,8 @@
 import { CheckCircle2, CircleAlert, LoaderCircle, Play, Terminal } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import type { ProblemDetails, RunResult } from './api'
-import { javaParameters } from './javaStarter'
+import { javaParameters, pythonType } from './javaStarter'
+import type { Language } from './editorSettings'
 import { formatRuntime } from './SubmissionPanels'
 
 export type RunState =
@@ -30,8 +31,9 @@ function matchesParameter(value: unknown, type: string): boolean {
 }
 
 // Shows editable arguments and the output returned by a custom run.
-export function CustomTestPanel({ id, values, onChange, canRun, onRun, state, supportsRun }: {
+export function CustomTestPanel({ id, language, values, onChange, canRun, onRun, state, supportsRun }: {
   id: string
+  language: Language
   values: Readonly<Record<string, string>>
   onChange: (name: string, value: string) => void
   canRun: boolean
@@ -68,17 +70,18 @@ export function CustomTestPanel({ id, values, onChange, canRun, onRun, state, su
   }
 
   return <div className="test-pane">
-    {!supportsRun ? <p className="challenge-hint">Custom tests are available for supported Java problems.</p> : <>
+    {!supportsRun ? <p className="challenge-hint">Custom tests are unavailable for this selection.</p> : <>
       <form className="custom-form" onSubmit={submit}>
         {parameters.map(({ name, type }) => {
           const invalid = name === invalidName
+          const label = language === 'python' ? pythonType(type) : type
           return <div className="custom-field" key={name}>
-            <label htmlFor={'custom-' + name}><code>{name}</code><span>{type}</span></label>
+            <label htmlFor={'custom-' + name}><code>{name}</code><span>{label}</span></label>
             <textarea id={'custom-' + name} name={name} value={values[name] ?? ''} rows={type.endsWith('[]') ? 2 : 1}
               placeholder={examples[type]} spellCheck={false} disabled={running}
               aria-invalid={invalid} aria-describedby={invalid ? 'custom-argument-error' : undefined}
               onChange={event => { setInvalidName(null); onChange(name, event.target.value) }} />
-            {invalid && <p id="custom-argument-error" role="alert">Enter a valid {type}, for example <code>{examples[type]}</code>.</p>}
+            {invalid && <p id="custom-argument-error" role="alert">Enter a valid {label}, for example <code>{examples[type]}</code>.</p>}
           </div>
         })}
         <button className="work-run-button" type="submit" disabled={!canRun}>
@@ -139,7 +142,7 @@ export function RunPanel({ state, supportsRun, example }: { state: RunState; sup
   return <div className="test-pane">
     <header className="test-pane-heading"><Terminal size={17} /><h3>Sample result</h3></header>
     {state.kind === 'idle'
-      ? <div className="judge-empty compact"><Terminal size={24} /><b>{supportsRun ? 'Run your code to see the result' : 'Java execution only'}</b></div>
+      ? <div className="judge-empty compact"><Terminal size={24} /><b>{supportsRun ? 'Run your code to see the result' : 'Execution unavailable'}</b></div>
       : <RunFeedback state={state} example={example} sample />}
   </div>
 }

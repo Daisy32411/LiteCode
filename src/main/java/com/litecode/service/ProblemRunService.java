@@ -8,6 +8,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
+
 /**
  * Сервис запуска пользовательских решений.
  * Проверяет входящий запрос, вызывает Java-исполнитель
@@ -34,10 +36,12 @@ public class ProblemRunService {
             throw new ProblemNotFoundException();
         }
 
-        if (!request.language().equals("java")) {
+        String language = request.language();
+
+        if (!request.language().equals("java") && !request.language().equals("python")) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Only Java is supported"
+                    "Only Java and Python is supported"
             );
         }
     }
@@ -49,9 +53,17 @@ public class ProblemRunService {
     ) {
         validateRun(problemId, request);
 
-        JavaRunner.RunResult result = request.args() == null
-                ? javaRunner.run(problemId, request.source())
-                : javaRunner.run(problemId, request.source(), RunMode.CUSTOM, request.args());
+        List<Object> args = request.args();
+        String language = request.language();
+        RunMode mode = (args == null) ? RunMode.SAMPLE : RunMode.CUSTOM;
+
+        JavaRunner.RunResult result = javaRunner.run(
+                problemId,
+                request.source(),
+                mode,
+                args,
+                language
+        );
 
         return new RunProblemResponse(
                 result.status(),

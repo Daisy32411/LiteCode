@@ -73,10 +73,13 @@ public class SubmissionJudgeService {
         submissionRepository.save(submission);
 
         try {
+            String language = submission.getLanguage();
             JavaRunner.RunResult result = javaRunner.run(
                     submission.getProblemId(),
                     submission.getSource(),
-                    RunMode.ALL_TESTS
+                    RunMode.ALL_TESTS,
+                    null,
+                    language
             );
 
             SubmissionStatus status = SubmissionStatus.valueOf(result.status());

@@ -1,5 +1,6 @@
 // API types and validation for submissions, judging, and performance comparisons.
 import { ApiError, request } from '../../api'
+import type { Language } from './editorSettings'
 
 export const statuses = [
   'PENDING', 'RUNNING', 'PASSED', 'WRONG_ANSWER', 'COMPILE_ERROR',
@@ -115,10 +116,12 @@ function auth(token: string) {
   return { Authorization: 'Bearer ' + token }
 }
 
-export async function submitProblem(problemId: string, source: string, token: string, signal: AbortSignal): Promise<SubmissionItem> {
+export async function submitProblem(
+  problemId: string, source: string, token: string, signal: AbortSignal, language: Language = 'java',
+): Promise<SubmissionItem> {
   const res = await request(path(problemId), {
     method: 'POST', signal, headers: { ...auth(token), 'Content-Type': 'application/json' },
-    body: JSON.stringify({ language: 'java', source }),
+    body: JSON.stringify({ language, source }),
   })
   return item(await res.json().catch(() => null))
 }

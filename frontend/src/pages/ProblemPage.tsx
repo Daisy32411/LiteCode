@@ -111,7 +111,7 @@ function ProblemContent({ id, nav, accessToken, onLogin, light }: Props & { id: 
   const selectedId = preview?.id ?? null
   const judging = (detail ?? preview) != null && isJudging((detail ?? preview)!.status)
 
-  const supportsRun = supportsJavaRun(id) && language === 'java'
+  const supportsRun = supportsJavaRun(id) && (language === 'java' || language === 'python')
   const running = runState.kind === 'running' || customRunState.kind === 'running'
   const canRun = supportsRun && accessToken !== null && draftLanguage === language && !running && !submitting && !judging
   const canSubmit = canRun
@@ -201,7 +201,7 @@ function ProblemContent({ id, nav, accessToken, onLogin, light }: Props & { id: 
     setResult({ kind: 'running' })
     if (args === undefined) dock.open('run')
     try {
-      const result = await runProblem(id, source.current, accessToken, controller.signal, args)
+      const result = await runProblem(id, source.current, accessToken, controller.signal, args, language)
       if (!controller.signal.aborted) setResult({ kind: 'complete', result })
     } catch (error) {
       if (!controller.signal.aborted) setResult({ kind: 'error', message: messageOf(error, 'Could not run the solution.') })
@@ -220,7 +220,7 @@ function ProblemContent({ id, nav, accessToken, onLogin, light }: Props & { id: 
     setDetailError(null)
     dock.open('submission')
     try {
-      const item = await submitProblem(id, source.current, accessToken, controller.signal)
+      const item = await submitProblem(id, source.current, accessToken, controller.signal, language)
       if (controller.signal.aborted) return
       setHistoryPage(0)
       setPreview(item)
@@ -239,7 +239,7 @@ function ProblemContent({ id, nav, accessToken, onLogin, light }: Props & { id: 
       <span className="work-task-name">{state.data.title}</span>
       <div className="work-actions">
         <button className="work-run-button" type="button" onClick={() => void run()} disabled={!canRun}
-          title={supportsRun ? 'Run the public sample' : 'Java execution is available for supported problems'}>
+          title={supportsRun ? 'Run the public sample' : 'Execution is unavailable for this selection'}>
           {runState.kind === 'running' ? <LoaderCircle size={16} className="loading-icon" /> : <Play size={16} />}
           <span>{runState.kind === 'running' ? 'Running' : 'Run'}</span>
         </button>
@@ -281,7 +281,9 @@ function ProblemContent({ id, nav, accessToken, onLogin, light }: Props & { id: 
         </select>
           <button type="button" className="work-icon editor-reset" title="Reset to starter code" aria-label="Reset to starter code"
             onClick={() => codeEditor.current?.resetToStarter()}><RotateCcw size={16} aria-hidden="true" /></button>
-          <span className="editor-note">{supportsRun ? 'Java 21 · Solution.java' : 'Editor only · execution unavailable'}</span>
+          <span className="editor-note">{supportsRun
+            ? (language === 'python' ? 'Python 3.12 · Solution.py' : 'Java 21 · Solution.java')
+            : 'Editor only · execution unavailable'}</span>
           <span className="editor-autosave">Local draft</span>
         </div>
         <div className="challenge-code-body"><Suspense fallback={<div className="judge-empty"><LoaderCircle size={24} className="loading-icon" /><span>Loading editor…</span></div>}>
@@ -292,7 +294,7 @@ function ProblemContent({ id, nav, accessToken, onLogin, light }: Props & { id: 
         <header className="test-pane-heading"><FlaskConical size={17} /><h3>Public example</h3></header>
         {problem.example ? <Example example={problem.example} /> : <p className="challenge-hint">No sample test is available.</p>}
       </div>
-      case 'custom': return <CustomTestPanel id={id} values={customValues} canRun={canRun} supportsRun={supportsRun} state={customRunState}
+      case 'custom': return <CustomTestPanel id={id} language={language} values={customValues} canRun={canRun} supportsRun={supportsRun} state={customRunState}
         onChange={(name, value) => {
           setCustomValues(previous => ({ ...previous, [name]: value }))
           setCustomRunState({ kind: 'idle' })

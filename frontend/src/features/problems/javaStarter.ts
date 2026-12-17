@@ -56,3 +56,23 @@ export function javaStarter(id: string): string {
 }
 `
 }
+
+const pythonTypes: Readonly<Record<string, string>> = {
+  int: 'int', long: 'int', String: 'str', boolean: 'bool', double: 'float', void: 'None',
+}
+
+export function pythonType(type: string): string {
+  return type.endsWith('[]') ? 'list[' + pythonType(type.slice(0, -2)) + ']' : pythonTypes[type]
+}
+
+// Uses the method name and argument order of the shared problem catalog.
+export function pythonStarter(id: string): string {
+  if (!supportsJavaRun(id)) return ''
+  const [type, method] = signatures[id].slice(0, signatures[id].indexOf('(')).split(' ')
+  const args = ['self', ...javaParameters(id).map(parameter => parameter.name + ': ' + pythonType(parameter.type))]
+  return `class Solution:
+    def ${method}(${args.join(', ')}) -> ${pythonType(type)}:
+        # Write your solution here.
+        raise NotImplementedError
+`
+}

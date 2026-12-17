@@ -46,9 +46,10 @@ public class HttpJavaRunner implements JavaRunner {
             Long problemId,
             String source,
             RunMode mode,
-            List<Object> args
+            List<Object> args,
+            String language
     ) {
-        RunResponse response = requestRun(problemId, source, mode, args);
+        RunResponse response = requestRun(problemId, source, mode, args, language);
 
         if (response == null) {
             throw new ResponseStatusException(
@@ -120,7 +121,8 @@ public class HttpJavaRunner implements JavaRunner {
             Long problemId,
             String source,
             RunMode mode,
-            List<Object> args
+            List<Object> args,
+            String language
     ) {}
 
     // HTTP-ответ с подробными результатами проверки.
@@ -164,13 +166,14 @@ public class HttpJavaRunner implements JavaRunner {
             Long problemId,
             String source,
             RunMode mode,
-            List<Object> args
+            List<Object> args,
+            String language
     ) {
         try {
              return restClient.post()
                     .uri(runnerUri.resolve("/run"))
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(new RunRequest(problemId, source, mode, args))
+                    .body(new RunRequest(problemId, source, mode, args, language))
                     .retrieve()
                     .body(RunResponse.class);
         } catch (RestClientResponseException exception) {

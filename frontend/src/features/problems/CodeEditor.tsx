@@ -14,7 +14,7 @@ import 'monaco-editor/languages/definitions/javascript/register.js'
 import 'monaco-editor/languages/definitions/python/register.js'
 import 'monaco-editor/languages/definitions/typescript/register.js'
 import type { Language } from './editorSettings'
-import { javaStarter } from './javaStarter'
+import { javaStarter, pythonStarter } from './javaStarter'
 
 globalThis.MonacoEnvironment = { getWorker: () => new Worker() }
 
@@ -35,7 +35,7 @@ export default function CodeEditor({ ref, id, language, light, initialDraft, onS
   const mountedDraft = useRef(initialDraft)
   const [saveFailed, setSaveFailed] = useState(false)
   const [position, setPosition] = useState({ lineNumber: 1, column: 1 })
-  const initialSource = language === 'java' ? javaStarter(id) : ''
+  const initialSource = language === 'java' ? javaStarter(id) : language === 'python' ? pythonStarter(id) : ''
 
   useImperativeHandle(ref, () => ({
     // Replace the current draft as a single undoable edit.

@@ -1,5 +1,4 @@
-// HTTP-исполнитель Java-решений: загружает каталог задач, передаёт тест
-// в JavaMain через stdin, принимает JSON-результат и проверяет ответ по эталону, если он есть.
+// HTTP-исполнитель решений. Передаёт тесты в контейнер и сверяет ответы с эталоном.
 
 import { spawn, execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -70,12 +69,15 @@ async function readSubmission(request) {
     throw new RunError(400, 'Expected a JSON object')
   }
 
-  const { source, problemId, nums, target, args, mode = 'SAMPLE' } = submission
+  const { source, problemId, nums, target, args, mode = 'SAMPLE', language = 'java' } = submission
+  if (language !== 'java' && language !== 'python') {
+    throw new RunError(400, 'Unsupported language')
+  }
   if (mode !== 'SAMPLE' && mode !== 'ALL_TESTS' && mode !== 'CUSTOM') {
     throw new RunError(400, 'Unsupported run mode')
   }
   if (typeof source !== 'string' || source.trim() === '') {
-    throw new RunError(400, 'Java source is required')
+    throw new RunError(400, 'Solution source is required')
   }
 
   if (Object.hasOwn(submission, 'problemId')) {
@@ -91,17 +93,18 @@ async function readSubmission(request) {
     }
 
     const problem = problems[id]
-    return { source, problem, problemId: id, mode, args, legacy: false }
+    return { source, problem, problemId: id, mode, args, language, legacy: false }
   }
 
   if (mode === 'CUSTOM') throw new RunError(400, 'Custom tests require a problem ID')
+  if (language !== 'java') throw new RunError(400, 'Python runs require a problem ID')
 
   if (!Array.isArray(nums) || nums.length < 2 || nums.length > 100_000 ||
       !nums.every(isJavaInt) || !isJavaInt(target)) {
     throw new RunError(400, 'Expected a problem ID or valid Two Sum arguments')
   }
 
-  return { source, problem: problems['1'], problemId: '1', mode: 'SAMPLE', args: [nums, target], legacy: true }
+  return { source, problem: problems['1'], problemId: '1', mode: 'SAMPLE', args: [nums, target], language, legacy: true }
 }
 
 // Кодируем одно значение по протоколу JavaMain.
@@ -158,15 +161,28 @@ export function encodeInput(problem, args) {
   return lines.join('\n') + '\n'
 }
 
-// Проверяет пользовательские аргументы до компиляции и готовит ввод для JavaMain.
-function encodeCustomInput(problem, args) {
+// Проверяет пользовательские аргументы до компиляции и готовит ввод для раннера.
+function encodeCustomInput(problem, args, language) {
   if (!Array.isArray(args)) throw new RunError(400, 'Custom test args must be an array')
   try {
-    return encodeInput(problem, args)
+    const javaInput = encodeInput(problem, args)
+    return language === 'python' ? encodePythonInput(problem, args) : javaInput
   } catch (error) {
     if (!(error instanceof ArgumentError)) throw error
     throw new RunError(400, error.message)
   }
+}
+
+// Sends Python arguments and the result shape without sending the expected answer.
+function encodePythonInput(problem, args) {
+  const index = problem.resultArgumentIndex ?? null
+  return JSON.stringify({
+    method: problem.method,
+    args,
+    resultArgumentIndex: index,
+    resultType: index === null ? problem.returnType : problem.parameters[index].type,
+    returnType: problem.returnType,
+  }) + '\n'
 }
 
 // Runs the trusted solution with its own memory and time bounds.
@@ -205,8 +221,8 @@ function delay(ms) {
   return new Promise(done => setTimeout(done, ms))
 }
 
-class JavaSession {
-  constructor(solutionPath, containerName) {
+class RunnerSession {
+  constructor(solutionPath, containerName, language) {
     this.containerName = containerName
     this.ready = false
     this.finished = false
@@ -216,7 +232,8 @@ class JavaSession {
     this.bytes = 0
     this.logs = []
     this.logBytes = 0
-    this.child = spawn('sh', [scriptPath, solutionPath, containerName], {
+    const runnerName = language === 'python' ? 'Python runner' : 'Java runner'
+    this.child = spawn('sh', [scriptPath, solutionPath, containerName, language], {
       stdio: ['pipe', 'pipe', 'pipe'],
     })
     this.closed = new Promise(resolveClose => {
@@ -225,7 +242,7 @@ class JavaSession {
         const diagnostic = this.diagnostic()
         if (!this.failure) {
           if ([125, 126, 127].includes(code)) {
-            this.fail(new RunError(503, 'Java runner is unavailable'), false)
+            this.fail(new RunError(503, runnerName + ' is unavailable'), false)
           } else if (!this.ready) {
             this.fail(new JudgeError('COMPILE_ERROR',
               code === 124 ? 'Compilation time limit exceeded' : 'Solution failed to compile',
@@ -233,17 +250,17 @@ class JavaSession {
           } else {
             const timedOut = code === 124
             this.fail(new JudgeError(timedOut ? 'TIME_LIMIT_EXCEEDED' : 'RUNTIME_ERROR',
-              timedOut ? 'Execution time limit exceeded' : 'Java process exited unexpectedly',
+              timedOut ? 'Execution time limit exceeded' : runnerName + ' exited unexpectedly',
               diagnostic), false)
           }
         }
         resolveClose({ code, signal })
       })
     })
-    this.child.once('error', () => this.fail(new RunError(503, 'Java runner is unavailable')))
+    this.child.once('error', () => this.fail(new RunError(503, runnerName + ' is unavailable')))
     this.child.stdin.on('error', error => {
       if (error.code !== 'EPIPE' && error.code !== 'ERR_STREAM_DESTROYED') {
-        this.fail(new RunError(503, 'Failed to send input to Java runner'))
+        this.fail(new RunError(503, 'Failed to send input to ' + runnerName))
       }
     })
     this.child.stdout.on('data', chunk => this.receive(chunk))
@@ -300,7 +317,7 @@ class JavaSession {
       this.chunks = []
       this.bytes = 0
       if (!this.waiter) {
-        this.fail(new JudgeError('RUNTIME_ERROR', 'Unexpected Java runner output'))
+        this.fail(new JudgeError('RUNTIME_ERROR', 'Unexpected runner output'))
         return
       }
       const { resolve, timer } = this.waiter
@@ -313,7 +330,7 @@ class JavaSession {
 
   nextLine(timeout, timeoutError) {
     if (this.failure) return Promise.reject(this.failure)
-    if (this.waiter) return Promise.reject(new Error('Concurrent Java runner reads'))
+    if (this.waiter) return Promise.reject(new Error('Concurrent runner reads'))
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => this.fail(timeoutError), timeout)
       this.waiter = { resolve, reject, timer }
@@ -365,7 +382,7 @@ function parseResult(line, problem) {
       !Object.hasOwn(result, 'answer') ||
       typeof result.runtimeMs !== 'number' || !Number.isFinite(result.runtimeMs) ||
       result.runtimeMs < 0 || typeof result.returnType !== 'string') {
-    throw new JudgeError('RUNTIME_ERROR', 'Invalid Java runner result')
+    throw new JudgeError('RUNTIME_ERROR', 'Invalid runner result')
   }
   const declared = result.returnType.replace(/^java\.lang\./, '')
   if (declared !== problem.returnType) {
@@ -374,7 +391,7 @@ function parseResult(line, problem) {
   }
   const memoryKb = result.memoryKb ?? null
   if (memoryKb !== null && (!Number.isSafeInteger(memoryKb) || memoryKb <= 0)) {
-    throw new JudgeError('RUNTIME_ERROR', 'Invalid Java memory measurement')
+    throw new JudgeError('RUNTIME_ERROR', 'Invalid memory measurement')
   }
   return { answer: result.answer, runtimeMs: result.runtimeMs, memoryKb }
 }
@@ -458,8 +475,9 @@ function failedCase(test, actual, message, diagnostic) {
   }
 }
 
-export async function runSubmission({ source, problem, problemId, mode, legacy, args }) {
-  const customInput = mode === 'CUSTOM' ? encodeCustomInput(problem, args) : null
+export async function runSubmission({ source, problem, problemId, mode, legacy, args, language = 'java' }) {
+  const customInput = mode === 'CUSTOM' ? encodeCustomInput(problem, args, language) : null
+  const encode = language === 'python' ? encodePythonInput : encodeInput
   const expected = mode === 'CUSTOM' ? await customExpected(problem.method, args) : undefined
   const cases = loadCases(problemId, problem, mode, legacy || mode === 'CUSTOM' ? args : undefined, expected)
   const timeLimitMs = problem.timeLimitMs ?? defaultCaseTimeoutMs
@@ -471,17 +489,17 @@ export async function runSubmission({ source, problem, problemId, mode, legacy, 
   let currentTest = null
 
   try {
-    const solutionPath = join(directory, 'Solution.java')
+    const solutionPath = join(directory, language === 'python' ? 'Solution.py' : 'Solution.java')
     await writeFile(solutionPath, source, 'utf8')
     await chmod(solutionPath, 0o644)
     const containerName = 'litecode-submission-' + randomUUID()
-    session = new JavaSession(solutionPath, containerName)
+    session = new RunnerSession(solutionPath, containerName, language)
     const deadline = performance.now() + submissionTimeoutMs
     await session.start()
 
     for (const test of cases) {
       currentTest = test
-      const input = customInput ?? encodeInput(problem, test.args)
+      const input = customInput ?? encode(problem, test.args)
       // The full submission budget includes compilation and time between tests.
       const remaining = deadline - performance.now()
       const submissionTimeout = 'Submission time limit exceeded'
@@ -501,7 +519,7 @@ export async function runSubmission({ source, problem, problemId, mode, legacy, 
       }
 
       runtimeMs += result.runtimeMs
-      // VmHWM is cumulative; keep the highest observed JVM resident-memory value.
+      // Keep the highest observed resident-memory value.
       if (result.memoryKb !== null) {
         peakMemoryKb = Math.max(peakMemoryKb ?? 0, result.memoryKb)
       }
@@ -565,6 +583,7 @@ async function handleRun(request, response) {
   try {
     const submission = await readSubmission(request)
 
+    // Spring uses this message to requeue a submission when the worker is busy.
     if (running) throw new RunError(503, 'Java runner is busy')
 
     running = true
@@ -584,7 +603,7 @@ async function handleRun(request, response) {
     }
 
     console.error('Runner request failed:', error.message)
-    sendJson(response, 500, { error: 'Java runner failed' })
+    sendJson(response, 500, { error: 'Runner failed' })
   }
 }
 

@@ -38,12 +38,22 @@ public interface JavaRunner {
             Long problemId,
             String source,
             RunMode mode,
-            List<Object> args
+            List<Object> args,
+            String language
     );
 
     // Запускает пример или все тесты
-    default RunResult run(Long problemId, String source, RunMode mode) {
-        return run(problemId, source, mode, null);
+    default RunResult run(
+            Long problemId,
+            String source,
+            RunMode mode) {
+        return run(
+                problemId,
+                source,
+                mode,
+                null,
+                "java"
+        );
     }
 
     default RunResult run(Long problemId, String source) {
