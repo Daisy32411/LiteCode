@@ -12,7 +12,7 @@ import java.util.List;
 
 /**
  * Сервис запуска пользовательских решений.
- * Проверяет входящий запрос, вызывает Java-исполнитель
+ * Проверяет входящий запрос, вызывает исполнитель
  * и возвращает результат проверки.
  */
 
@@ -20,14 +20,14 @@ import java.util.List;
 public class ProblemRunService {
 
     private final ProblemRepository problemRepository;
-    private final JavaRunner javaRunner;
+    private final CodeRunner codeRunner;
 
     public ProblemRunService(
             ProblemRepository problemRepository,
-            JavaRunner javaRunner
+            CodeRunner codeRunner
     ) {
         this.problemRepository = problemRepository;
-        this.javaRunner = javaRunner;
+        this.codeRunner = codeRunner;
     }
 
     // Проверяет возможность запуска решения
@@ -55,7 +55,7 @@ public class ProblemRunService {
         List<Object> args = request.args();
         RunMode mode = (args == null) ? RunMode.SAMPLE : RunMode.CUSTOM;
 
-        JavaRunner.RunResult result = javaRunner.run(
+        CodeRunner.RunResult result = codeRunner.run(
                 problemId,
                 request.source(),
                 mode,

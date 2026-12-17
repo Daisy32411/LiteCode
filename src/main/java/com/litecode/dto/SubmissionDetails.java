@@ -1,7 +1,7 @@
 package com.litecode.dto;
 
 import com.litecode.entity.SubmissionStatus;
-import com.litecode.service.JavaRunner;
+import com.litecode.service.CodeRunner;
 import java.time.Instant;
 
 /**
@@ -18,7 +18,7 @@ public record SubmissionDetails(
         Double runtimeMs,
         Integer passedTests,
         Integer totalTests,
-        JavaRunner.FailedTest failedTest,
+        CodeRunner.FailedTest failedTest,
         String message,
         String diagnostic,
         Instant createdAt,

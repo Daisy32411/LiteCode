@@ -138,12 +138,12 @@ public class SubmissionService {
 
     // Преобразует сущность в подробный DTO отправленного решения
     private SubmissionDetails toDetails(Submission submission) {
-        JavaRunner.FailedTest failedTest = null;
+        CodeRunner.FailedTest failedTest = null;
 
         if (submission.getFailedTestJson() != null) {
             failedTest = jsonMapper.readValue(
                     submission.getFailedTestJson(),
-                    JavaRunner.FailedTest.class
+                    CodeRunner.FailedTest.class
             );
         }
 

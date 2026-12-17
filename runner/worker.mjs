@@ -599,7 +599,7 @@ async function handleRun(request, response) {
     const submission = await readSubmission(request)
 
     // Spring uses this message to requeue a submission when the worker is busy.
-    if (running) throw new RunError(503, 'Java runner is busy')
+    if (running) throw new RunError(503, 'Code runner is busy')
 
     running = true
     try {

@@ -14,11 +14,12 @@ import java.util.Set;
 import java.util.List;
 
 /**
- * HTTP-клиент универсального Java-исполнителя.
- * Отправляет решение в runner и получает результат проверки.
+ * HTTP-клиент сервиса выполнения пользовательских решений.
+ * Отправляет исходный код исполнителю и получает
+ * результаты проверки.
  */
 
-public class HttpJavaRunner implements JavaRunner {
+public class HttpCodeRunner implements CodeRunner {
 
     private final RestClient restClient;
     private final URI runnerUri;
@@ -32,7 +33,7 @@ public class HttpJavaRunner implements JavaRunner {
             "OUTPUT_LIMIT_EXCEEDED"
     );
 
-    public HttpJavaRunner(
+    public HttpCodeRunner(
             RestClient restClient,
             URI runnerUri
     ) {
@@ -194,7 +195,7 @@ public class HttpJavaRunner implements JavaRunner {
             } else if (status == 503) {
                 throw new ResponseStatusException(
                         HttpStatus.SERVICE_UNAVAILABLE,
-                        readRunnerError(exception, "Java runner is unavailable")
+                        readRunnerError(exception, "Code runner is unavailable")
                 );
             } else if (status == 413) {
                 throw new ResponseStatusException(
@@ -209,18 +210,18 @@ public class HttpJavaRunner implements JavaRunner {
             } else {
                 throw new ResponseStatusException(
                         HttpStatus.BAD_GATEWAY,
-                        "Java runner returned an unexpected response"
+                        "Code runner returned an unexpected response"
                 );
             }
         } catch (ResourceAccessException exception) {
             throw new ResponseStatusException(
                     HttpStatus.SERVICE_UNAVAILABLE,
-                    "Java runner is unavailable"
+                    "Code runner is unavailable"
             );
         } catch (RestClientException exception) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_GATEWAY,
-                    "Failed to communicate with Java runner"
+                    "Failed to communicate with code runner"
             );
         }
     }

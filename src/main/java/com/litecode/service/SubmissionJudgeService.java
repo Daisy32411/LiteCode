@@ -7,7 +7,6 @@ import com.litecode.repository.SubmissionRepository;
 import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -30,16 +29,16 @@ public class SubmissionJudgeService {
             LoggerFactory.getLogger(SubmissionJudgeService.class);
 
     private final SubmissionRepository submissionRepository;
-    private final JavaRunner javaRunner;
+    private final CodeRunner codeRunner;
     private final JsonMapper jsonMapper;
 
     public SubmissionJudgeService(
             SubmissionRepository submissionRepository,
-            JavaRunner javaRunner,
+            CodeRunner codeRunner,
             JsonMapper jsonMapper
     ) {
         this.submissionRepository = submissionRepository;
-        this.javaRunner = javaRunner;
+        this.codeRunner = codeRunner;
         this.jsonMapper = jsonMapper;
     }
 
@@ -74,7 +73,7 @@ public class SubmissionJudgeService {
 
         try {
             String language = submission.getLanguage();
-            JavaRunner.RunResult result = javaRunner.run(
+            CodeRunner.RunResult result = codeRunner.run(
                     submission.getProblemId(),
                     submission.getSource(),
                     RunMode.ALL_TESTS,
@@ -102,12 +101,12 @@ public class SubmissionJudgeService {
             );
         } catch (ResponseStatusException exception) {
             if (exception.getStatusCode().value() == 503 &&
-                    "Java runner is busy".equals(exception.getReason())) {
+                    "Code runner is busy".equals(exception.getReason())) {
                 submission.markPending();
             } else {
                 finishJudgeError(
                         submission,
-                        "Java runner is unavailable or returned an error"
+                        "Code runner is unavailable or returned an error"
                 );
             }
         } catch (RuntimeException exception) {

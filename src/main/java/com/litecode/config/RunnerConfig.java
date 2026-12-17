@@ -1,7 +1,7 @@
 package com.litecode.config;
 
-import com.litecode.service.HttpJavaRunner;
-import com.litecode.service.JavaRunner;
+import com.litecode.service.HttpCodeRunner;
+import com.litecode.service.CodeRunner;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -15,14 +15,14 @@ import java.time.Duration;
 
 /**
  * Настраивает HTTP-клиент для взаимодействия
- * Spring с исполнителем Java-решений.
+ * Spring с исполнителем решений.
  */
 
 @Configuration
 public class RunnerConfig {
 
     @Bean
-    JavaRunner javaRunner(
+    CodeRunner codeRunner(
             @Value("${litecode.runner.url}") String runnerUrl
     ) {
         HttpClient httpClient = HttpClient.newBuilder()
@@ -38,7 +38,7 @@ public class RunnerConfig {
                 .requestFactory(factory)
                 .build();
 
-        return new HttpJavaRunner(
+        return new HttpCodeRunner(
                 restClient,
                 URI.create(runnerUrl)
         );
