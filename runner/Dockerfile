@@ -1,7 +1,6 @@
-FROM python:3.12-slim
+FROM eclipse-temurin:21-jdk
 
-# Read the submission and tests inside the resource-limited container.
-COPY PythonMain.py /runner/PythonMain.py
+COPY JavaMain.java /runner/JavaMain.java
 USER 10001:10001
 
-ENTRYPOINT ["timeout", "-k", "1s", "120s", "python3", "-I", "-B", "-u", "/runner/PythonMain.py", "/work/Solution.py"]
+ENTRYPOINT ["sh", "-c", "timeout -k 1s 15s javac -proc:none -d /tmp /runner/JavaMain.java /work/Solution.java && exec timeout -k 1s 120s java -cp /tmp JavaMain"]
