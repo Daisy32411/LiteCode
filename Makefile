@@ -31,6 +31,10 @@ rebuild: restart-runner
 restart-runner:
 	docker build -t litecode-java-runner ./runner
 	docker build -f ./runner/Dockerfile.python -t litecode-python-runner ./runner
+	docker build -f ./runner/Dockerfile.javascript -t litecode-javascript-runner ./runner
+	docker build -f ./runner/Dockerfile.typescript -t litecode-typescript-runner ./runner
+	docker build -f ./runner/Dockerfile.cpp -t litecode-cpp-runner ./runner
+	docker build -f ./runner/Dockerfile.go -t litecode-go-runner ./runner
 	sh runner/manage.sh start
 
 restart-backend:

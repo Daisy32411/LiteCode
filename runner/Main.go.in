@@ -1,0 +1,37 @@
+package main
+
+import (
+    "bufio"
+    "encoding/json"
+    "fmt"
+    "os"
+    "syscall"
+    "time"
+)
+
+func main() {
+    output := os.Stdout
+    os.Stdout = os.Stderr
+    input := bufio.NewReader(os.Stdin)
+    encoder := json.NewEncoder(output)
+    fmt.Fprintln(output, "__LITECODE_READY__")
+    for {
+        line, err := input.ReadBytes('\n')
+        if err != nil { return }
+        @DECLARATIONS@
+        test := struct{ Args []any }{[]any{@POINTERS@}}
+        if err := json.Unmarshal(line, &test); err != nil { panic(err) }
+        start := time.Now()
+        @CALL@
+        elapsed := time.Since(start)
+        var usage syscall.Rusage
+        syscall.Getrusage(syscall.RUSAGE_SELF, &usage)
+        @EMPTY@
+        var value any = answer
+        if number, ok := value.(int64); ok { value = fmt.Sprint(number) }
+        if err := encoder.Encode(map[string]any{
+            "answer": value, "runtimeMs": float64(elapsed) / 1e6,
+            "returnType": "@TYPE@", "memoryKb": usage.Maxrss,
+        }); err != nil { panic(err) }
+    }
+}

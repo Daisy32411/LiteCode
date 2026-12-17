@@ -12,7 +12,7 @@ import { Difficulty } from '../features/problems/Difficulty'
 import { ProblemTopics } from '../features/problems/ProblemTopics'
 import type { CodeEditorHandle } from '../features/problems/CodeEditor'
 import { useProblemData } from '../features/problems/useProblemData'
-import { languages, readLanguage, type Language } from '../features/problems/editorSettings'
+import { languages, readLanguage, runtimeLabels, type Language } from '../features/problems/editorSettings'
 import { supportsJavaRun } from '../features/problems/javaStarter'
 import { useDockLayout, type TabId } from '../features/problems/dockLayout'
 import { DockMenu, DockWorkspace } from '../features/problems/DockWorkspace'
@@ -111,7 +111,8 @@ function ProblemContent({ id, nav, accessToken, onLogin, light }: Props & { id: 
   const selectedId = preview?.id ?? null
   const judging = (detail ?? preview) != null && isJudging((detail ?? preview)!.status)
 
-  const supportsRun = supportsJavaRun(id) && (language === 'java' || language === 'python')
+  const runtimeLabel = runtimeLabels[language]
+  const supportsRun = supportsJavaRun(id) && runtimeLabel !== undefined
   const running = runState.kind === 'running' || customRunState.kind === 'running'
   const canRun = supportsRun && accessToken !== null && draftLanguage === language && !running && !submitting && !judging
   const canSubmit = canRun
@@ -281,9 +282,7 @@ function ProblemContent({ id, nav, accessToken, onLogin, light }: Props & { id: 
         </select>
           <button type="button" className="work-icon editor-reset" title="Reset to starter code" aria-label="Reset to starter code"
             onClick={() => codeEditor.current?.resetToStarter()}><RotateCcw size={16} aria-hidden="true" /></button>
-          <span className="editor-note">{supportsRun
-            ? (language === 'python' ? 'Python 3.12 · Solution.py' : 'Java 21 · Solution.java')
-            : 'Editor only · execution unavailable'}</span>
+          <span className="editor-note">{supportsRun ? runtimeLabel : 'Editor only · execution unavailable'}</span>
           <span className="editor-autosave">Local draft</span>
         </div>
         <div className="challenge-code-body"><Suspense fallback={<div className="judge-empty"><LoaderCircle size={24} className="loading-icon" /><span>Loading editor…</span></div>}>

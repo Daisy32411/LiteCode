@@ -1,3 +1,4 @@
+import type { Language } from './editorSettings'
 // Java method signatures for the runner catalog. Existing local drafts take precedence.
 const signatures: Readonly<Record<string, string>> = {
   '1': 'int[] twoSum(int[] nums, int target)',
@@ -74,5 +75,95 @@ export function pythonStarter(id: string): string {
     def ${method}(${args.join(', ')}) -> ${pythonType(type)}:
         # Write your solution here.
         raise NotImplementedError
+`
+}
+
+const javascriptTypes: Readonly<Record<string, string>> = {
+  int: 'number', long: 'number | bigint', String: 'string', boolean: 'boolean', double: 'number', void: 'void',
+}
+
+export function javascriptType(type: string): string {
+  return type.endsWith('[]') ? javascriptType(type.slice(0, -2)) + '[]' : javascriptTypes[type]
+}
+
+// Generates the method expected by the Node.js runner.
+export function javascriptStarter(id: string): string {
+  if (!supportsJavaRun(id)) return ''
+  const [type, method] = signatures[id].slice(0, signatures[id].indexOf('(')).split(' ')
+  const parameters = javaParameters(id)
+  const docs = parameters.map(parameter => `   * @param {${javascriptType(parameter.type)}} ${parameter.name}`)
+  return `class Solution {
+  /**
+${docs.join('\n')}
+   * @returns {${javascriptType(type)}}
+   */
+  ${method}(${parameters.map(parameter => parameter.name).join(', ')}) {
+    // Write your solution here.
+    throw new Error('Not implemented');
+  }
+}
+`
+}
+
+const cppTypes: Record<string, string> = {
+  int: 'int', long: 'long long', String: 'string', boolean: 'bool', double: 'double', void: 'void',
+}
+const goTypes: Record<string, string> = {
+  int: 'int', long: 'int64', String: 'string', boolean: 'bool', double: 'float64', void: '',
+}
+
+export function parameterType(type: string, language: Language): string {
+  if (language === 'java') return type
+  if (language === 'python') return pythonType(type)
+  if (language === 'javascript' || language === 'typescript') return javascriptType(type)
+  if (type.endsWith('[]')) {
+    const inner = parameterType(type.slice(0, -2), language)
+    return language === 'go' ? '[]' + inner : 'vector<' + inner + '>'
+  }
+  return language === 'go' ? goTypes[type] : cppTypes[type]
+}
+
+function signatureFor(id: string, language: Language) {
+  const [type, method] = signatures[id].split('(')[0].split(' ')
+  const args = javaParameters(id).map(({ type, name }) => {
+    const localType = parameterType(type, language)
+    if (language === 'go') return name + ' ' + localType
+    if (language === 'cpp') return localType + (type.endsWith('[]') ? '& ' : ' ') + name
+    return name + ': ' + localType
+  })
+  return { signature: method + '(' + args.join(', ') + ')', result: parameterType(type, language) }
+}
+
+export function typescriptStarter(id: string): string {
+  if (!supportsJavaRun(id)) return ''
+  const { signature, result } = signatureFor(id, 'typescript')
+  return `class Solution {
+  ${signature}: ${result} {
+    throw new Error('Not implemented');
+  }
+}
+`
+}
+
+export function cppStarter(id: string): string {
+  if (!supportsJavaRun(id)) return ''
+  const { signature, result } = signatureFor(id, 'cpp')
+  return `class Solution {
+public:
+    ${result} ${signature} {
+        throw logic_error("Not implemented");
+    }
+};
+`
+}
+
+export function goStarter(id: string): string {
+  if (!supportsJavaRun(id)) return ''
+  const { signature, result } = signatureFor(id, 'go')
+  return `package main
+
+func ${signature}${result ? ' ' + result : ''} {
+    panic("Not implemented")
+}
 `
 }

@@ -2,7 +2,7 @@
 import { CheckCircle2, CircleAlert, LoaderCircle, Play, Terminal } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import type { ProblemDetails, RunResult } from './api'
-import { javaParameters, pythonType } from './javaStarter'
+import { javaParameters, parameterType } from './javaStarter'
 import type { Language } from './editorSettings'
 import { formatRuntime } from './SubmissionPanels'
 
@@ -74,7 +74,7 @@ export function CustomTestPanel({ id, language, values, onChange, canRun, onRun,
       <form className="custom-form" onSubmit={submit}>
         {parameters.map(({ name, type }) => {
           const invalid = name === invalidName
-          const label = language === 'python' ? pythonType(type) : type
+          const label = parameterType(type, language)
           return <div className="custom-field" key={name}>
             <label htmlFor={'custom-' + name}><code>{name}</code><span>{label}</span></label>
             <textarea id={'custom-' + name} name={name} value={values[name] ?? ''} rows={type.endsWith('[]') ? 2 : 1}

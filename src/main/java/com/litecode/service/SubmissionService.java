@@ -46,7 +46,7 @@ public class SubmissionService {
             Long problemId,
             RunProblemRequest request
     ) {
-        problemRunService.validateRun(problemId, request);
+        ProgrammingLanguage language = problemRunService.validateRun(problemId, request);
 
         if (!userRepository.existsById(userId)) {
             throw new ResponseStatusException(
@@ -58,7 +58,7 @@ public class SubmissionService {
         Submission submission = new Submission(
                 userId,
                 problemId,
-                request.language(),
+                language.id(),
                 request.source()
         );
 

@@ -1,3 +1,4 @@
+import { nativeMain } from './native.mjs'
 // HTTP-исполнитель решений. Передаёт тесты в контейнер и сверяет ответы с эталоном.
 
 import { spawn, execFile } from 'node:child_process'
@@ -21,6 +22,14 @@ const maxLogBytes = 64 * 1024
 const compileTimeoutMs = 20_000
 const defaultCaseTimeoutMs = 10_000
 const submissionTimeoutMs = 100_000
+const runners = {
+  java: { name: 'Java', sourceFile: 'Solution.java', encode: encodeInput },
+  python: { name: 'Python', sourceFile: 'Solution.py', encode: encodeJsonInput },
+  javascript: { name: 'JavaScript', sourceFile: 'Solution.js', encode: encodeJsonInput },
+  typescript: { name: 'TypeScript', sourceFile: 'Solution.ts', encode: encodeJsonInput },
+  cpp: { name: 'C++', sourceFile: 'Solution.cpp', encode: encodeJsonInput },
+  go: { name: 'Go', sourceFile: 'Solution.go', encode: encodeJsonInput },
+}
 let running = false
 
 for (const [id, problem] of Object.entries(problems)) {
@@ -70,7 +79,7 @@ async function readSubmission(request) {
   }
 
   const { source, problemId, nums, target, args, mode = 'SAMPLE', language = 'java' } = submission
-  if (language !== 'java' && language !== 'python') {
+  if (typeof language !== 'string' || !Object.hasOwn(runners, language)) {
     throw new RunError(400, 'Unsupported language')
   }
   if (mode !== 'SAMPLE' && mode !== 'ALL_TESTS' && mode !== 'CUSTOM') {
@@ -97,7 +106,7 @@ async function readSubmission(request) {
   }
 
   if (mode === 'CUSTOM') throw new RunError(400, 'Custom tests require a problem ID')
-  if (language !== 'java') throw new RunError(400, 'Python runs require a problem ID')
+  if (language !== 'java') throw new RunError(400, runners[language].name + ' runs require a problem ID')
 
   if (!Array.isArray(nums) || nums.length < 2 || nums.length > 100_000 ||
       !nums.every(isJavaInt) || !isJavaInt(target)) {
@@ -166,15 +175,15 @@ function encodeCustomInput(problem, args, language) {
   if (!Array.isArray(args)) throw new RunError(400, 'Custom test args must be an array')
   try {
     const javaInput = encodeInput(problem, args)
-    return language === 'python' ? encodePythonInput(problem, args) : javaInput
+    return language === 'java' ? javaInput : encodeJsonInput(problem, args)
   } catch (error) {
     if (!(error instanceof ArgumentError)) throw error
     throw new RunError(400, error.message)
   }
 }
 
-// Sends Python arguments and the result shape without sending the expected answer.
-function encodePythonInput(problem, args) {
+// Sends arguments and the result shape without sending the expected answer.
+function encodeJsonInput(problem, args) {
   const index = problem.resultArgumentIndex ?? null
   return JSON.stringify({
     method: problem.method,
@@ -232,7 +241,7 @@ class RunnerSession {
     this.bytes = 0
     this.logs = []
     this.logBytes = 0
-    const runnerName = language === 'python' ? 'Python runner' : 'Java runner'
+    const runnerName = runners[language].name + ' runner'
     this.child = spawn('sh', [scriptPath, solutionPath, containerName, language], {
       stdio: ['pipe', 'pipe', 'pipe'],
     })
@@ -477,7 +486,7 @@ function failedCase(test, actual, message, diagnostic) {
 
 export async function runSubmission({ source, problem, problemId, mode, legacy, args, language = 'java' }) {
   const customInput = mode === 'CUSTOM' ? encodeCustomInput(problem, args, language) : null
-  const encode = language === 'python' ? encodePythonInput : encodeInput
+  const { encode, sourceFile } = runners[language]
   const expected = mode === 'CUSTOM' ? await customExpected(problem.method, args) : undefined
   const cases = loadCases(problemId, problem, mode, legacy || mode === 'CUSTOM' ? args : undefined, expected)
   const timeLimitMs = problem.timeLimitMs ?? defaultCaseTimeoutMs
@@ -489,9 +498,15 @@ export async function runSubmission({ source, problem, problemId, mode, legacy, 
   let currentTest = null
 
   try {
-    const solutionPath = join(directory, language === 'python' ? 'Solution.py' : 'Solution.java')
+    const solutionPath = join(directory, sourceFile)
     await writeFile(solutionPath, source, 'utf8')
     await chmod(solutionPath, 0o644)
+    if (language === 'go' || language === 'cpp') {
+      const mainPath = join(directory, language === 'go' ? 'Main.go' : 'Main.cpp')
+      await writeFile(mainPath, nativeMain(problem, language))
+      await chmod(mainPath, 0o644)
+      await chmod(directory, 0o711)
+    }
     const containerName = 'litecode-submission-' + randomUUID()
     session = new RunnerSession(solutionPath, containerName, language)
     const deadline = performance.now() + submissionTimeoutMs

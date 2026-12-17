@@ -1,0 +1,64 @@
+#include <bits/stdc++.h>
+#include <sys/resource.h>
+#include <unistd.h>
+#include <rapidjson/document.h>
+#include <rapidjson/writer.h>
+#include <rapidjson/stringbuffer.h>
+using namespace std;
+#include "Solution.cpp"
+
+namespace {
+using Writer = rapidjson::Writer<rapidjson::StringBuffer>;
+void readArg(const rapidjson::Value& input, int& out) { out = input.GetInt(); }
+void readArg(const rapidjson::Value& input, string& out) {
+    out.assign(input.GetString(), input.GetStringLength());
+}
+template<class T> void readArg(const rapidjson::Value& input, vector<T>& out) {
+    out.resize(input.Size());
+    for (unsigned i = 0; i < input.Size(); ++i) readArg(input[i], out[i]);
+}
+
+void writeValue(Writer& out, int value) { out.Int(value); }
+void writeValue(Writer& out, bool value) { out.Bool(value); }
+void writeValue(Writer& out, double value) {
+    if (!isfinite(value)) throw runtime_error("Non-finite answer");
+    out.Double(value);
+}
+void writeValue(Writer& out, const string& value) { out.String(value.data(), value.size()); }
+void writeValue(Writer& out, long long value) { writeValue(out, to_string(value)); }
+template<class T> void writeValue(Writer& out, const vector<T>& items) {
+    out.StartArray();
+    for (const auto& item : items) writeValue(out, item);
+    out.EndArray();
+}
+}
+
+int main() {
+    FILE* protocol = fdopen(dup(STDOUT_FILENO), "w");
+    dup2(STDERR_FILENO, STDOUT_FILENO);
+    fputs("__LITECODE_READY__\n", protocol);
+    fflush(protocol);
+    string line;
+    while (getline(cin, line)) {
+        rapidjson::Document test;
+        test.Parse(line.c_str());
+        const auto& args = test["args"];
+        @DECLARATIONS@
+        auto start = chrono::steady_clock::now();
+        @CALL@;
+        chrono::duration<double, milli> elapsed = chrono::steady_clock::now() - start;
+        rusage usage{};
+        getrusage(RUSAGE_SELF, &usage);
+        rapidjson::StringBuffer buffer;
+        Writer out(buffer);
+        out.StartObject();
+        out.Key("answer");
+        writeValue(out, answer);
+        out.Key("runtimeMs"); out.Double(elapsed.count());
+        out.Key("returnType"); out.String("@TYPE@");
+        out.Key("memoryKb"); if (usage.ru_maxrss > 0) out.Int64(usage.ru_maxrss); else out.Null();
+        out.EndObject();
+        fprintf(protocol, "%s\n", buffer.GetString());
+        fflush(protocol);
+    }
+}

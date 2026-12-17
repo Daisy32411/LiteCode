@@ -7,6 +7,7 @@ import {
 import type { FailedTest, SubmissionDetails, SubmissionHistory, SubmissionItem, SubmissionStatus } from './submissionsApi'
 import { isJudging } from './submissionsApi'
 import { SubmissionPerformancePanel } from './SubmissionPerformancePanel'
+import { languages, type Language } from './editorSettings'
 
 export const statusLabels: Record<SubmissionStatus, string> = {
   PENDING: 'Queued', RUNNING: 'Judging', PASSED: 'Accepted', WRONG_ANSWER: 'Wrong answer',
@@ -142,7 +143,7 @@ export function JudgementPanel({ detail, preview, loading, error, onRetry, onHis
           <div><strong>{item.passedTests} / {item.totalTests}</strong><span>tests passed</span></div>
           <div className="verdict-track"><i style={{ width: ratio + '%' }} /></div>
         </div> : pending && <div className="verdict-track indeterminate"><i /></div>}
-        <div className="verdict-meta"><Clock3 size={13} /> {formatDate(item.createdAt)} <span>·</span> <CodeXml size={14} /> {item.language === 'java' ? 'Java' : item.language}</div>
+        <div className="verdict-meta"><Clock3 size={13} /> {formatDate(item.createdAt)} <span>·</span> <CodeXml size={14} /> {Object.hasOwn(languages, item.language) ? languages[item.language as Language] : item.language}</div>
       </section>
       {!pending && !passed && <div className="metric-grid">
         <div className="metric-tile"><Timer size={17} /><span>Runtime</span><strong>{formatRuntime(item.runtimeMs)}</strong><small>Sum of measured method runtimes</small></div>

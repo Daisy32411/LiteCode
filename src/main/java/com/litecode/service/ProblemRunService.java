@@ -31,19 +31,18 @@ public class ProblemRunService {
     }
 
     // Проверяет возможность запуска решения
-    public void validateRun(Long problemId, RunProblemRequest request) {
+    public ProgrammingLanguage validateRun(Long problemId, RunProblemRequest request) {
         if (!problemRepository.existsById(problemId)) {
             throw new ProblemNotFoundException();
         }
 
-        String language = request.language();
+        String languageId = request.language();
 
-        if (!request.language().equals("java") && !request.language().equals("python")) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Only Java and Python is supported"
-            );
-        }
+        return ProgrammingLanguage.fromId(languageId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Unsupported language: " + languageId
+                ));
     }
 
     // Запускает решение и формирует ответ для клиента
@@ -51,10 +50,9 @@ public class ProblemRunService {
             Long problemId,
             RunProblemRequest request
     ) {
-        validateRun(problemId, request);
+        ProgrammingLanguage language = validateRun(problemId, request);
 
         List<Object> args = request.args();
-        String language = request.language();
         RunMode mode = (args == null) ? RunMode.SAMPLE : RunMode.CUSTOM;
 
         JavaRunner.RunResult result = javaRunner.run(
@@ -62,7 +60,7 @@ public class ProblemRunService {
                 request.source(),
                 mode,
                 args,
-                language
+                language.id()
         );
 
         return new RunProblemResponse(
