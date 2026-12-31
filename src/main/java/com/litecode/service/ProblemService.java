@@ -10,6 +10,7 @@ import com.litecode.repository.ProblemRepository;
 import com.litecode.repository.SubmissionRepository;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import com.litecode.dto.ProfileStatistics;
 
 import java.util.List;
 import java.util.Set;
@@ -91,5 +92,20 @@ public class ProblemService {
         }
 
         return new ProblemProgress(solvedTotal, problems.size(), List.copyOf(topics.values()));
+    }
+
+    // Подсчитывает прогресс по определённой сложности
+    private ProfileStatistics.DifficultyProgress calculateDifficultyProgress(
+            List<ProblemListItem> problems,
+            String difficulty
+    ) {
+        int solved = 0;
+        int total = 0;
+
+        for (ProblemListItem problem : problems) {
+            if (difficulty != problem.difficulty()) {
+                continue;
+            }
+        }
     }
 }

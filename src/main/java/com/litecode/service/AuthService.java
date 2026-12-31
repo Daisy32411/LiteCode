@@ -5,9 +5,10 @@ import com.litecode.dto.RegisterRequest;
 import com.litecode.entity.User;
 import com.litecode.exception.InvalidCredentialsException;
 import com.litecode.repository.UserRepository;
-
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Optional;
 
@@ -30,9 +31,18 @@ public class AuthService {
     }
 
     public void register(RegisterRequest request) {
+        String username = request.username();
+
+        if (userRepository.existsByUsernameIgnoreCase(username)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Username is already taken"
+            );
+        }
+
         String passwordHash = passwordEncoder.encode(request.password());
 
-        User user = new User(request.username(), request.email(), passwordHash);
+        User user = new User(username, request.email(), passwordHash);
 
         userRepository.save(user);
     }

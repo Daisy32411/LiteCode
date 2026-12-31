@@ -44,10 +44,18 @@ public class AuthExceptionHandler {
         for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
             if (cause instanceof ConstraintViolationException violation) {
                 String constraintName = violation.getConstraintName();
+
                 if ("users_email_key".equals(constraintName)) {
                     return ProblemDetail.forStatusAndDetail(
                             HttpStatus.CONFLICT,
                             "Этот email уже зарегистрирован"
+                    );
+                }
+
+                if ("users_username_lower_key".equals(constraintName)) {
+                    return ProblemDetail.forStatusAndDetail(
+                            HttpStatus.CONFLICT,
+                            "Username is already taken"
                     );
                 }
             }

@@ -54,6 +54,10 @@ public class SecurityConfig {
                                 "/api/auth/login"
                         )
                         .permitAll()
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/profiles/*"
+                        ).permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(server -> server.jwt(Customizer.withDefaults()))
                 .build();

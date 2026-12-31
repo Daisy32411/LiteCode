@@ -16,6 +16,15 @@ public class User {
     private String email;
     private String passwordHash;
 
+    @Column(length = 500)
+    private String bio;
+
+    @Column(length = 100)
+    private String city;
+
+    @Column(name = "github_username", length = 39)
+    private String githubUsername;
+
     protected User() {
 
     }
@@ -51,7 +60,40 @@ public class User {
         this.displayName = displayName.strip();
     }
 
+    // Обновляет дополнительную информацию профиля
+    public void updateProfileDetails(
+            String bio,
+            String city,
+            String githubUsername
+    ) {
+        this.bio = normalizeOptionalField(bio);
+        this.city = normalizeOptionalField(city);
+        this.githubUsername = normalizeOptionalField(githubUsername);
+
+    }
+
+    // Удаляет лишние пробелы и преобразует пустые строки в null
+    private String normalizeOptionalField(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+
+        return value.strip();
+    }
+
     public String getEmail() {
         return email;
+    }
+
+    public String getBio() {
+        return bio;
+    }
+
+    public String getGithubUsername() {
+        return githubUsername;
+    }
+
+    public String getCity() {
+        return city;
     }
 }
